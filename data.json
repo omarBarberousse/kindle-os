@@ -11,11 +11,11 @@
     },
     {
       "t": "Muscu",
-      "done": false
+      "done": true
     },
     {
       "t": "Planning de demain",
-      "done": false
+      "done": true
     }
   ],
   "reading": {
