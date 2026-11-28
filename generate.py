@@ -135,10 +135,35 @@ def icon(kind, cx, cy, size):
         cloud(cx + u * 0.25, cy + u * 0.35, u * 0.85, w=w)
 
 
-def checkbox(x, y, size, done):
-    d.rectangle([x, y, x + size, y + size], outline=INK, width=4, fill=INK if done else PAPER)
+def checkbox(drw, x, y, size, done):
+    drw.rectangle([x, y, x + size, y + size], outline=INK, width=4, fill=INK if done else PAPER)
     if done:
-        d.line([(x + size * 0.22, y + size * 0.52), (x + size * 0.43, y + size * 0.74), (x + size * 0.8, y + size * 0.26)], fill=PAPER, width=6)
+        drw.line([(x + size * 0.22, y + size * 0.52), (x + size * 0.43, y + size * 0.74), (x + size * 0.8, y + size * 0.26)], fill=PAPER, width=6)
+
+
+def draw_row(drw, y, row, label, done):
+    """Dessine le contenu d'une ligne (sans les filets) dont le haut est à y."""
+    cb = px(30)
+    checkbox(drw, P, y + (row - cb) / 2, cb, done)
+    f = serif(22)
+    tx = P + cb + px(16)
+    drw.text((tx, y + row / 2), label, font=f, anchor="lm", fill=GREY if done else INK)
+    if done:
+        tw = drw.textlength(label, font=f)
+        drw.line([(tx, y + row / 2), (tx + tw, y + row / 2)], fill=GREY, width=3)
+
+
+LAYOUT = []
+os.makedirs("rows", exist_ok=True)
+for old_f in glob.glob("rows/*.png"):
+    os.remove(old_f)
+
+
+def strips(kind, i, label, row):
+    for st in (0, 1):
+        im = Image.new("L", (W, row - 3), PAPER)
+        draw_row(ImageDraw.Draw(im), -2, row, label, bool(st))
+        im.save(f"rows/{kind}{i}_{st}.png", optimize=True)
 
 
 def norm(items):
@@ -188,7 +213,7 @@ else:
 y += box_h + px(30)
 
 
-def section(title, items, y, empty, rowh=58):
+def section(kind, title, items, y, empty, rowh=58):
     hline(y, w=4)
     y += px(10)
     text((P, y), title, sans(13), fill=GREY)
@@ -198,16 +223,11 @@ def section(title, items, y, empty, rowh=58):
         row = px(rowh)
         text((P, y + row / 2), empty, serif(22), anchor="lm", fill=GREY)
         y += row
-    for label, done in items:
+    for i, (label, done) in enumerate(items):
         row = px(rowh)
-        cb = px(30)
-        checkbox(P, y + (row - cb) / 2, cb, done)
-        f = serif(22)
-        tx = P + cb + px(16)
-        text((tx, y + row / 2), label, f, anchor="lm", fill=GREY if done else INK)
-        if done:
-            tw = d.textlength(label, font=f)
-            d.line([(tx, y + row / 2), (tx + tw, y + row / 2)], fill=GREY, width=3)
+        draw_row(d, y, row, label, done)
+        LAYOUT.append((kind, i, y, y + row, int(done)))
+        strips(kind, i, label, row)
         y += row
         hline(y, w=2)
     if not items:
@@ -215,8 +235,8 @@ def section(title, items, y, empty, rowh=58):
     return y + px(30)
 
 
-y = section("PRIORITÉS DE LA SEMAINE", norm(data.get("priorities", []))[:3], y, "Aucune priorité cette semaine")
-y = section("À FAIRE AUJOURD'HUI", norm(data.get("todos", []))[:8], y, "Rien de prévu", rowh=54)
+y = section("prio", "PRIORITÉS DE LA SEMAINE", norm(data.get("priorities", []))[:3], y, "Aucune priorité cette semaine")
+y = section("todo", "À FAIRE AUJOURD'HUI", norm(data.get("todos", []))[:8], y, "Rien de prévu", rowh=54)
 
 # ---------- lecture ----------
 rd = data.get("reading") or {}
@@ -228,6 +248,9 @@ if rd.get("title"):
     if rd.get("progress") is not None:
         text((W - P - px(14), y + rh / 2), f"{rd['progress']} %", sans(14), anchor="rm")
 
-text((W // 2, H - px(24)), f"Mis à jour {JOURS_C[now.weekday()].lower()} {now.day}/{now.month:02d} à {now:%H:%M}", sans(12, True), fill=GREY, anchor="ms")
+text((W // 2, H - px(24)), f"Mis à jour {JOURS_C[now.weekday()].lower()} {now.day}/{now.month:02d} à {now:%H:%M} · touche ici pour quitter", sans(12, True), fill=GREY, anchor="ms")
 img.save("dashboard.png", optimize=True)
+with open("layout.txt", "w") as fh:
+    for k, i, y0, y1, dn in LAYOUT:
+        fh.write(f"{k} {i} {y0} {y1} {dn}\n")
 print("OK", img.size, "contenu jusqu'à", y)
