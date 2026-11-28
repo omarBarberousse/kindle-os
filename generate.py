@@ -51,11 +51,15 @@ def weather():
     url = ("https://api.open-meteo.com/v1/forecast?latitude=43.6047&longitude=1.4442"
            "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,"
            "temperature_2m_min,precipitation_probability_max&timezone=Europe%2FParis&forecast_days=3")
-    try:
-        return json.load(urllib.request.urlopen(url, timeout=30))
-    except Exception as e:
-        print("météo indisponible:", e)
-        return None
+    import time
+    for attempt in range(6):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "kindle-os/1.0"})
+            return json.load(urllib.request.urlopen(req, timeout=20))
+        except Exception as e:
+            print("météo indisponible (essai %d):" % (attempt + 1), e)
+            time.sleep(8)
+    return None
 
 
 def kind_of(code):
