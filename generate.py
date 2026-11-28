@@ -248,9 +248,42 @@ if rd.get("title"):
     if rd.get("progress") is not None:
         text((W - P - px(14), y + rh / 2), f"{rd['progress']} %", sans(14), anchor="rm")
 
-text((W // 2, H - px(24)), f"Mis à jour {JOURS_C[now.weekday()].lower()} {now.day}/{now.month:02d} à {now:%H:%M} · touche ici pour quitter", sans(12, True), fill=GREY, anchor="ms")
+text((W // 2, H - px(24)), f"Mis à jour {JOURS_C[now.weekday()].lower()} {now.day}/{now.month:02d} à {now:%H:%M} · en-tête : bibliothèque · bas : quitter", sans(12, True), fill=GREY, anchor="ms")
 img.save("dashboard.png", optimize=True)
 with open("layout.txt", "w") as fh:
     for k, i, y0, y1, dn in LAYOUT:
         fh.write(f"{k} {i} {y0} {y1} {dn}\n")
+# ---------- écran bibliothèque ----------
+def make_biblio():
+    lib = (data.get("library") or [{"title": "L'homme le plus riche de Babylone", "author": "G. S. Clason"}])[0]
+    im = Image.new("L", (W, H), PAPER)
+    dr = ImageDraw.Draw(im)
+    dr.text((P, px(26)), "BIBLIOTHÈQUE", font=sans(14), fill=INK, anchor="la")
+    dr.text((W - P, px(26)), "‹ ACCUEIL", font=sans(14), fill=INK, anchor="ra")
+    y0 = px(70)
+    h = px(150)
+    dr.rectangle([P, y0, W - P, y0 + h], outline=INK, width=4)
+    dr.text((P + px(14), y0 + px(16)), lib["title"], font=serif(24, True), fill=INK, anchor="la")
+    dr.text((P + px(14), y0 + px(58)), lib.get("author", ""), font=sans(14, True), fill=GREY, anchor="la")
+    dr.text((P + px(14), y0 + px(80)), "Touche pour ouvrir ›", font=sans(13, True), fill=GREY, anchor="la")
+    dr.text((W // 2, H - px(24)), "en-tête : accueil · bas : quitter", font=sans(12, True), fill=GREY, anchor="ms")
+    im.save("rows/biblio.png", optimize=True)
+    bx, by = P + px(14), y0 + px(106)
+    bw, bh = W - 2 * P - px(28), px(30)
+    track = bw - px(84)
+    for st in range(21):
+        b = Image.new("L", (bw, bh), PAPER)
+        bd = ImageDraw.Draw(b)
+        bd.rectangle([0, 0, track, bh - 1], outline=INK, width=3)
+        fw = int((track - 6) * st / 20)
+        if fw > 0:
+            bd.rectangle([3, 3, 3 + fw, bh - 4], fill=INK)
+        bd.text((bw, bh / 2), f"{st * 5} %", font=sans(14), fill=INK, anchor="rm")
+        b.save(f"rows/bar_{st}.png", optimize=True)
+    with open("rows/biblio.txt", "w") as fh:
+        fh.write(f"card {y0} {y0 + h}\nbar {bx} {by}\n")
+
+
+make_biblio()
+
 print("OK", img.size, "contenu jusqu'à", y)
