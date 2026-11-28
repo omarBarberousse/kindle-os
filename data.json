@@ -21,5 +21,11 @@
   "reading": {
     "title": "Profit First",
     "progress": null
-  }
+  },
+  "library": [
+    {
+      "title": "L'homme le plus riche de Babylone",
+      "author": "G. S. Clason"
+    }
+  ]
 }
