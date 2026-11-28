@@ -81,6 +81,20 @@ wx = weather()
 img = Image.new("L", (W, H), PAPER)
 d = ImageDraw.Draw(img)
 P = int(32 * S)
+TAB_Y = H - px(62)
+
+
+def tabbar(dr, active):
+    labels = ["ACCUEIL", "BIBLIOTHÈQUE", "QUITTER"]
+    cw = W / 3.0
+    dr.line([(0, TAB_Y), (W, TAB_Y)], fill=INK, width=4)
+    for i, lab in enumerate(labels):
+        x0 = int(i * cw)
+        if i == active:
+            dr.rectangle([x0, TAB_Y + 2, int((i + 1) * cw), H], fill=INK)
+        elif i > 0:
+            dr.line([(x0, TAB_Y), (x0, H)], fill=INK, width=2)
+        dr.text((x0 + cw / 2, TAB_Y + (H - TAB_Y) / 2), lab, font=sans(14), fill=PAPER if i == active else INK, anchor="mm")
 
 
 def text(xy, s, font, fill=INK, anchor="la"):
@@ -248,7 +262,8 @@ if rd.get("title"):
     if rd.get("progress") is not None:
         text((W - P - px(14), y + rh / 2), f"{rd['progress']} %", sans(14), anchor="rm")
 
-text((W // 2, H - px(24)), f"Mis à jour {JOURS_C[now.weekday()].lower()} {now.day}/{now.month:02d} à {now:%H:%M} · en-tête : bibliothèque · bas : quitter", sans(12, True), fill=GREY, anchor="ms")
+text((W // 2, TAB_Y - px(12)), f"Mis à jour {JOURS_C[now.weekday()].lower()} {now.day}/{now.month:02d} à {now:%H:%M}", sans(12, True), fill=GREY, anchor="ms")
+tabbar(d, 0)
 img.save("dashboard.png", optimize=True)
 with open("layout.txt", "w") as fh:
     for k, i, y0, y1, dn in LAYOUT:
@@ -259,14 +274,13 @@ def make_biblio():
     im = Image.new("L", (W, H), PAPER)
     dr = ImageDraw.Draw(im)
     dr.text((P, px(26)), "BIBLIOTHÈQUE", font=sans(14), fill=INK, anchor="la")
-    dr.text((W - P, px(26)), "‹ ACCUEIL", font=sans(14), fill=INK, anchor="ra")
     y0 = px(70)
     h = px(150)
     dr.rectangle([P, y0, W - P, y0 + h], outline=INK, width=4)
     dr.text((P + px(14), y0 + px(16)), lib["title"], font=serif(24, True), fill=INK, anchor="la")
     dr.text((P + px(14), y0 + px(58)), lib.get("author", ""), font=sans(14, True), fill=GREY, anchor="la")
     dr.text((P + px(14), y0 + px(80)), "Touche pour ouvrir ›", font=sans(13, True), fill=GREY, anchor="la")
-    dr.text((W // 2, H - px(24)), "en-tête : accueil · bas : quitter", font=sans(12, True), fill=GREY, anchor="ms")
+    tabbar(dr, 1)
     im.save("rows/biblio.png", optimize=True)
     bx, by = P + px(14), y0 + px(106)
     bw, bh = W - 2 * P - px(28), px(30)
