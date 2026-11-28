@@ -1,10 +1,25 @@
 {
   "priorities": [],
   "todos": [
-    {"t": "Préparer repas", "done": false},
-    {"t": "Gérer Vinted", "done": false},
-    {"t": "Muscu", "done": false},
-    {"t": "Planning de demain", "done": false}
+    {
+      "t": "Préparer repas",
+      "done": false
+    },
+    {
+      "t": "Gérer Vinted",
+      "done": true
+    },
+    {
+      "t": "Muscu",
+      "done": false
+    },
+    {
+      "t": "Planning de demain",
+      "done": false
+    }
   ],
-  "reading": {"title": "Profit First", "progress": null}
+  "reading": {
+    "title": "Profit First",
+    "progress": null
+  }
 }
