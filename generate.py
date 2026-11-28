@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Génère dashboard.png (1072x1448) pour le Kindle à partir de data.json + météo Open-Meteo."""
+import glob, json, math, os, sys, urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from PIL import Image, ImageDraw, ImageFont
+
+W, H = 1072, 1448
+S = W / 600.0
+PAPER, INK, GREY = 236, 17, 90
+CYCLE_START = datetime(2026, 9, 21).date()
+JOURS = ["LUNDI", "MARDI", "MERCREDI", "JEUDI", "VENDREDI", "SAMEDI", "DIMANCHE"]
+JOURS_C = ["Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim."]
+MOIS = ["JANVIER", "FÉVRIER", "MARS", "AVRIL", "MAI", "JUIN", "JUILLET", "AOÛT", "SEPTEMBRE", "OCTOBRE", "NOVEMBRE", "DÉCEMBRE"]
+
+
+def find(patterns, fallback):
+    for p in patterns:
+        hits = sorted(glob.glob(p, recursive=True))
+        if hits:
+            return hits[0]
+    return fallback
+
+
+DJ = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+SERIF = find(["Gelasio*.ttf", "/usr/share/fonts/**/Gelasio*.ttf"], "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf")
+SANS = find(["/usr/share/fonts/**/Inter-SemiBold.otf", "/usr/share/fonts/**/Inter*SemiBold*.otf"], DJ)
+SANS_M = find(["/usr/share/fonts/**/Inter-Medium.otf", "/usr/share/fonts/**/Inter*Medium*.otf"], DJ)
+
+
+def serif(size, bold=False):
+    f = ImageFont.truetype(SERIF, int(size * S))
+    try:
+        f.set_variation_by_axes([700 if bold else 500])
+    except Exception:
+        pass
+    return f
+
+
+def sans(size, medium=False):
+    return ImageFont.truetype(SANS_M if medium else SANS, int(size * S))
+
+
+def px(v):
+    return int(v * S)
+
+
+def weather():
+    if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
+        return json.load(open(sys.argv[1]))
+    url = ("https://api.open-meteo.com/v1/forecast?latitude=43.6047&longitude=1.4442"
+           "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,"
+           "temperature_2m_min,precipitation_probability_max&timezone=Europe%2FParis&forecast_days=3")
+    try:
+        return json.load(urllib.request.urlopen(url, timeout=30))
+    except Exception as e:
+        print("météo indisponible:", e)
+        return None
+
+
+def kind_of(code):
+    if code in (0, 1):
+        return "clear", "dégagé"
+    if code == 2:
+        return "partly", "éclaircies"
+    if code in (3, 45, 48):
+        return "cloudy", "nuageux"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "rain", "neige"
+    return "rain", "pluie"
+
+
+now = datetime.now(ZoneInfo("Europe/Paris"))
+data = json.load(open("data.json", encoding="utf-8"))
+wx = weather()
+
+img = Image.new("L", (W, H), PAPER)
+d = ImageDraw.Draw(img)
+P = int(32 * S)
+
+
+def text(xy, s, font, fill=INK, anchor="la"):
+    d.text(xy, s, font=font, fill=fill, anchor=anchor)
+
+
+def hline(y, x0=P, x1=W - P, w=2, fill=INK):
+    d.line([(x0, y), (x1, y)], fill=fill, width=w)
+
+
+def sun(cx, cy, r, w=4, rays=True):
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=INK, width=w)
+    if rays:
+        for k in range(8):
+            a = k * math.pi / 4
+            d.line([(cx + math.cos(a) * r * 1.55, cy + math.sin(a) * r * 1.55),
+                    (cx + math.cos(a) * r * 2.1, cy + math.sin(a) * r * 2.1)], fill=INK, width=w)
+
+
+def cloud(cx, cy, u, w=4):
+    parts = [(cx - u * 0.9, cy + u * 0.1, u * 0.7), (cx - u * 0.1, cy - u * 0.4, u * 0.95), (cx + u * 0.85, cy + u * 0.1, u * 0.65)]
+    for (x, y, r) in parts:
+        d.ellipse([x - r, y - r, x + r, y + r], outline=INK, width=w)
+    for (x, y, r) in parts:
+        d.ellipse([x - r + w, y - r + w, x + r - w, y + r - w], fill=PAPER)
+    base = cy + u * 0.8
+    d.rectangle([cx - u * 1.55, cy + u * 0.1, cx + u * 1.5, base], fill=PAPER)
+    d.line([(cx - u * 1.5, base), (cx + u * 1.45, base)], fill=INK, width=w)
+    d.arc([cx - u * 1.9, cy - u * 0.6, cx - u * 0.9, base], 90, 270, fill=INK, width=w)
+    d.arc([cx + u * 0.9, cy - u * 0.6, cx + u * 1.9, base], 270, 90, fill=INK, width=w)
+
+
+def icon(kind, cx, cy, size):
+    u = size / 2.6
+    w = max(3, int(size / 16))
+    if kind == "clear":
+        sun(cx, cy, u, w=w)
+    elif kind == "cloudy":
+        cloud(cx, cy, u, w=w)
+    elif kind == "rain":
+        cloud(cx, cy - u * 0.5, u, w=w)
+        for dx in (-0.9, 0, 0.9):
+            d.line([(cx + dx * u, cy + u * 1.0), (cx + dx * u - u * 0.35, cy + u * 1.7)], fill=INK, width=w)
+    else:
+        sun(cx - u * 0.7, cy - u * 0.8, u * 0.6, w=max(3, int(size / 18)), rays=False)
+        for k in range(8):
+            a = k * math.pi / 4 + 0.4
+            if -0.2 < math.sin(a) < 0.3 and math.cos(a) > 0.3:
+                continue
+            d.line([(cx - u * 0.7 + math.cos(a) * u * 0.95, cy - u * 0.8 + math.sin(a) * u * 0.95),
+                    (cx - u * 0.7 + math.cos(a) * u * 1.3, cy - u * 0.8 + math.sin(a) * u * 1.3)], fill=INK, width=max(3, int(size / 18)))
+        cloud(cx + u * 0.25, cy + u * 0.35, u * 0.85, w=w)
+
+
+def checkbox(x, y, size, done):
+    d.rectangle([x, y, x + size, y + size], outline=INK, width=4, fill=INK if done else PAPER)
+    if done:
+        d.line([(x + size * 0.22, y + size * 0.52), (x + size * 0.43, y + size * 0.74), (x + size * 0.8, y + size * 0.26)], fill=PAPER, width=6)
+
+
+def norm(items):
+    out = []
+    for it in items:
+        if isinstance(it, dict):
+            out.append((str(it.get("t", "")), bool(it.get("done"))))
+        else:
+            out.append((str(it), False))
+    return out
+
+
+# ---------- en-tête ----------
+wk = (now.date() - CYCLE_START).days // 7 + 1
+y = px(26)
+text((P, y), f"{JOURS[now.weekday()]} {now.day} {MOIS[now.month - 1]}", sans(14))
+if 1 <= wk <= 12:
+    text((W - P, y), f"SEMAINE {wk} / 12", sans(14), anchor="ra")
+y += px(34)
+
+# ---------- météo ----------
+box_h = px(118)
+d.rectangle([P, y, W - P, y + box_h], outline=INK, width=4)
+if wx:
+    colw = (W - 2 * P) / 4.0
+    first_w = colw * 1.5
+    rest_w = (W - 2 * P - first_w) / 3.0
+    cur = wx["current"]
+    k, lab = kind_of(cur["weather_code"])
+    icon(k, P + px(44), y + box_h / 2 + px(4), px(52))
+    text((P + px(92), y + px(14)), f"{round(cur['temperature_2m'])}°", serif(36, True))
+    text((P + px(92), y + px(70)), "Toulouse", sans(13, True), fill=GREY)
+    text((P + px(92), y + px(88)), lab, sans(13, True), fill=GREY)
+    dl = wx["daily"]
+    for i in range(3):
+        x0 = P + first_w + i * rest_w
+        d.line([(x0, y), (x0, y + box_h)], fill=INK, width=2)
+        cx = x0 + rest_w / 2
+        dd = datetime.fromisoformat(dl["time"][i])
+        name = "Auj." if i == 0 else JOURS_C[dd.weekday()]
+        text((cx, y + px(10)), name.upper(), sans(12, True), fill=GREY, anchor="ma")
+        icon(kind_of(dl["weather_code"][i])[0], cx, y + px(56), px(32))
+        text((cx, y + px(80)), f"{round(dl['temperature_2m_max'][i])}° / {round(dl['temperature_2m_min'][i])}°", sans(15), anchor="ma")
+        text((cx, y + px(99)), f"pluie {dl['precipitation_probability_max'][i] or 0} %", sans(11, True), fill=GREY, anchor="ma")
+else:
+    text((W // 2, y + box_h / 2), "Météo indisponible", sans(15, True), fill=GREY, anchor="mm")
+y += box_h + px(30)
+
+
+def section(title, items, y, empty, rowh=58):
+    hline(y, w=4)
+    y += px(10)
+    text((P, y), title, sans(13), fill=GREY)
+    y += px(30)
+    hline(y, w=2)
+    if not items:
+        row = px(rowh)
+        text((P, y + row / 2), empty, serif(22), anchor="lm", fill=GREY)
+        y += row
+    for label, done in items:
+        row = px(rowh)
+        cb = px(30)
+        checkbox(P, y + (row - cb) / 2, cb, done)
+        f = serif(22)
+        tx = P + cb + px(16)
+        text((tx, y + row / 2), label, f, anchor="lm", fill=GREY if done else INK)
+        if done:
+            tw = d.textlength(label, font=f)
+            d.line([(tx, y + row / 2), (tx + tw, y + row / 2)], fill=GREY, width=3)
+        y += row
+        hline(y, w=2)
+    if not items:
+        hline(y, w=2)
+    return y + px(30)
+
+
+y = section("PRIORITÉS DE LA SEMAINE", norm(data.get("priorities", []))[:3], y, "Aucune priorité cette semaine")
+y = section("À FAIRE AUJOURD'HUI", norm(data.get("todos", []))[:8], y, "Rien de prévu", rowh=54)
+
+# ---------- lecture ----------
+rd = data.get("reading") or {}
+if rd.get("title"):
+    rh = px(60)
+    d.rectangle([P, y, W - P, y + rh], outline=INK, width=4)
+    text((P + px(14), y + rh / 2), "LECTURE", sans(13), anchor="lm")
+    text((P + px(116), y + rh / 2), rd["title"], serif(20, True), anchor="lm")
+    if rd.get("progress") is not None:
+        text((W - P - px(14), y + rh / 2), f"{rd['progress']} %", sans(14), anchor="rm")
+
+text((W // 2, H - px(24)), f"Mis à jour {JOURS_C[now.weekday()].lower()} {now.day}/{now.month:02d} à {now:%H:%M}", sans(12, True), fill=GREY, anchor="ms")
+img.save("dashboard.png", optimize=True)
+print("OK", img.size, "contenu jusqu'à", y)
