@@ -1,0 +1,28 @@
+name: dashboard
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - data.json
+      - generate.py
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - run: sudo apt-get update && sudo apt-get install -y fonts-inter
+      - run: curl -sSL "https://github.com/google/fonts/raw/main/ofl/gelasio/Gelasio%5Bwght%5D.ttf" -o Gelasio.ttf
+      - run: python generate.py
+      - run: |
+          git config user.name "kindle-os-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add dashboard.png
+          git diff --cached --quiet || (git commit -m "Mise à jour de l'écran" && git push)
