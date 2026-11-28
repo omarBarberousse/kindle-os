@@ -1,0 +1,10 @@
+{
+  "priorities": [],
+  "todos": [
+    {"t": "Préparer repas", "done": false},
+    {"t": "Gérer Vinted", "done": false},
+    {"t": "Muscu", "done": false},
+    {"t": "Planning de demain", "done": false}
+  ],
+  "reading": {"title": "Profit First", "progress": null}
+}
