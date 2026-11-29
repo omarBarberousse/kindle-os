@@ -123,6 +123,7 @@ nav button{border-left:1.5px dashed var(--line);font-family:var(--hand);font-siz
 nav button{padding:0 2px;white-space:nowrap}
 nav button[aria-current=true]{border-radius:var(--r1);margin:6px 5px;min-height:46px}
 .feuille{border-top:2px solid var(--line);border-radius:18px 18px 0 0}
+.mv{width:38px;font-size:20px}.mv:disabled{opacity:.25}
 </style>
 </head>
 <body>
@@ -257,7 +258,7 @@ function liste(cle, videTxt) {
   document.querySelector('[data-edit="' + cle + '"]').textContent = edition[cle] ? "Terminé" : "Modifier";
   document.querySelector('[data-edit="' + cle + '"]').hidden = !jeton();
   if (edition[cle]) {
-    ul.innerHTML = l.map((x, i) => '<li class="edit"><input type="text" value="' + esc(x.t) + '" data-cle="' + cle + '" data-i="' + i + '" aria-label="Intitulé"><button class="suppr" data-sup="' + cle + '" data-i="' + i + '" aria-label="Supprimer">×</button></li>').join("")
+    ul.innerHTML = l.map((x, i) => '<li class="edit"><input type="text" value="' + esc(x.t) + '" data-cle="' + cle + '" data-i="' + i + '" aria-label="Intitulé"><button class="suppr mv" data-mv="' + cle + '" data-i="' + i + '" data-d="-1" aria-label="Monter"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="suppr mv" data-mv="' + cle + '" data-i="' + i + '" data-d="1" aria-label="Descendre"' + (i === l.length - 1 ? ' disabled' : '') + '>↓</button><button class="suppr" data-sup="' + cle + '" data-i="' + i + '" aria-label="Supprimer">×</button></li>').join("")
       + '<li class="ajout"><input type="text" id="nv-' + cle + '" placeholder="Nouvelle ligne" aria-label="Nouvelle ligne"><button class="plein" data-ajout="' + cle + '">Ajouter</button></li>';
     return;
   }
@@ -306,6 +307,10 @@ document.addEventListener("click", e => {
     const x = DATA[b.dataset.coche][+b.dataset.i]; x.done = !x.done; liste(b.dataset.coche); planifier();
   } else if (b.dataset.coche) { ouvrir(); }
   else if (b.dataset.edit) { edition[b.dataset.edit] = !edition[b.dataset.edit]; liste(b.dataset.edit); }
+  else if (b.dataset.mv) {
+    const k = b.dataset.mv, i = +b.dataset.i, j = i + +b.dataset.d, a = DATA[k];
+    if (j >= 0 && j < a.length) { [a[i], a[j]] = [a[j], a[i]]; liste(k); planifier(); }
+  }
   else if (b.dataset.sup) { DATA[b.dataset.sup].splice(+b.dataset.i, 1); liste(b.dataset.sup); planifier(); }
   else if (b.dataset.ajout) {
     const k = b.dataset.ajout, inp = $("nv-" + k), t = inp.value.trim();
