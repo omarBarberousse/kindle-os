@@ -20,7 +20,7 @@
   ],
   "reading": {
     "title": "Profit First",
-    "page": 124,
+    "page": 140,
     "pages": 219
   },
   "library": [
@@ -29,5 +29,6 @@
       "author": "G. S. Clason"
     }
   ],
-  "v": 1
+  "v": 1,
+  "maj": 1795979443
 }
