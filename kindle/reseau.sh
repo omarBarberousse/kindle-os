@@ -1,0 +1,136 @@
+#!/bin/sh
+# kindle-os : travail réseau du tableau de bord.
+# Travail réseau du tableau de bord : Wi-Fi, envois en attente, téléchargements.
+# Lancé à part pour que l'écran réponde sans l'attendre.
+DIR=/mnt/us/kindle-os
+IMG=$DIR/dashboard.png
+LAY=$DIR/layout.txt
+TOKEN_FILE=$DIR/token.txt
+REPO=omarBarberousse/kindle-os
+RAW=https://raw.githubusercontent.com/$REPO/main
+LOG=$DIR/debug.txt
+T=$(date +%s)
+RATTRAPE=0
+FBINK=/mnt/us/libkh/bin/fbink
+AVANT=$(md5sum "$IMG" 2>/dev/null | cut -d' ' -f1)
+
+# envoie un changement à GitHub ; 0 = ok
+send() {  # kind idx done
+  [ -f "$TOKEN_FILE" ] || return 1
+  TOKEN=$(cat "$TOKEN_FILE")
+  TS=$(awk '$1=="todo"{printf "%s%s", s, $5; s=","}' "$LAY" 2>/dev/null)
+  PS=$(awk '$1=="prio"{printf "%s%s", s, $5; s=","}' "$LAY" 2>/dev/null)
+  code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' -X POST \
+    -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+    -d "{\"event_type\":\"toggle\",\"client_payload\":{\"kind\":\"$1\",\"i\":$2,\"done\":$3,\"todo_states\":\"$TS\",\"prio_states\":\"$PS\"}}" \
+    "https://api.github.com/repos/$REPO/dispatches" 2>/dev/null)
+  echo "send $1 $2 $3 -> $code" >> "$LOG"
+  [ "$code" = "204" ]
+}
+
+
+STATE=$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)
+if [ "$STATE" != "CONNECTED" ]; then
+  lipc-set-prop com.lab126.cmd wirelessEnable 1 2>/dev/null
+  : > "$DIR/wifi_enabled"
+  i=0
+  while [ $i -lt 40 ]; do
+    [ "$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)" = "CONNECTED" ] && break
+    sleep 1
+    i=$((i + 1))
+  done
+fi
+
+echo "wifi ok $(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)" >> "$LOG"
+
+# Mise à jour des scripts depuis GitHub : tous téléchargés et vérifiés d'abord,
+# remplacés seulement si chacun est valide. Effet au lancement suivant.
+SCRIPTS="tdb.sh reseau.sh reveil.sh refresh-differe.sh"
+mkdir -p "$DIR/maj"
+ok=1
+for f in $SCRIPTS; do
+  if ! curl -fsSL -m 30 -o "$DIR/maj/$f" "$RAW/kindle/$f?t=$T" 2>/dev/null \
+     || ! grep -q "kindle-os" "$DIR/maj/$f" || ! sh -n "$DIR/maj/$f" 2>/dev/null; then
+    ok=0; echo "maj refusee : $f" >> "$LOG"; break
+  fi
+done
+if [ $ok = 1 ]; then
+  for f in $SCRIPTS; do
+    if [ "$(md5sum < "$DIR/maj/$f")" != "$(md5sum < "$DIR/$f" 2>/dev/null)" ]; then
+      [ -f "$DIR/$f" ] && cp "$DIR/$f" "$DIR/$f.prev"
+      cp "$DIR/maj/$f" "$DIR/$f.new" && mv "$DIR/$f.new" "$DIR/$f" && echo "maj : $f" >> "$LOG"
+    fi
+  done
+fi
+rm -rf "$DIR/maj"
+
+# 1) renvoie les changements en attente
+if [ -s "$DIR/pending.txt" ]; then
+  mv "$DIR/pending.txt" "$DIR/pending.old"
+  while read k i dn; do
+    [ -n "$k" ] || continue
+    send "$k" "$i" "$dn" || echo "$k $i $dn" >> "$DIR/pending.txt"
+  done < "$DIR/pending.old"
+  rm -f "$DIR/pending.old"
+fi
+
+# 1bis) demande la régénération de l'écran s'il date de plus de 4 h
+NOWS=$(date +%s)
+LASTR=0
+[ -f "$DIR/last_refresh" ] && LASTR=$(cat "$DIR/last_refresh" 2>/dev/null)
+case "$LASTR" in ''|*[!0-9]*) LASTR=0;; esac
+if [ $((NOWS - LASTR)) -gt 14400 ]; then
+  echo "$NOWS" > "$DIR/last_refresh"
+  : > "$DIR/refresh_asked"
+  rc=$(curl -sS -m 25 -X POST -H "Authorization: Bearer $(cat "$TOKEN_FILE")" \
+    -H "Accept: application/vnd.github+json" \
+    -d '{"event_type":"toggle","client_payload":{"refresh":1}}' \
+    "https://api.github.com/repos/$REPO/dispatches" -o /dev/null -w "%{http_code}" 2>/dev/null)
+  echo "refresh -> $rc" >> "$LOG"
+fi
+
+# 2) télécharge l'écran et sa structure
+if curl -fsSL -m 60 -o "$DIR/new.png" "$RAW/dashboard.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.png")" -gt 5000 ]; then
+  mv "$DIR/new.png" "$IMG"
+  curl -fsSL -m 30 -o "$DIR/new.lay" "$RAW/layout.txt?t=$T" 2>/dev/null && mv "$DIR/new.lay" "$LAY"
+
+  # L'image venue de GitHub peut ignorer un cochage, si l'exécution qui le portait
+  # a été annulée par une autre. On compare, on rétablit et on renvoie.
+  if [ -f "$DIR/recent.txt" ]; then
+    N=$(date +%s)
+    while read ts k i dn; do
+      [ -n "$ts" ] || continue
+      [ $((N - ts)) -lt 3600 ] || continue
+      cur=$(awk -v k="$k" -v i="$i" '$1==k && $2==i {print $5}' "$LAY" 2>/dev/null)
+      [ -n "$cur" ] || continue
+      [ "$cur" = "$dn" ] && continue
+      awk -v k="$k" -v i="$i" -v nd="$dn" '{ if ($1==k && $2==i) $5=nd; print }' "$LAY" > "$LAY.t" && mv "$LAY.t" "$LAY"
+      if [ "$dn" = "1" ]; then b=true; else b=false; fi
+      send "$k" "$i" "$b"
+      RATTRAPE=1
+      echo "etat rattrape $k $i $dn" >> "$LOG"
+    done < "$DIR/recent.txt"
+  fi
+  curl -fsSL -m 60 -o "$DIR/new.bib" "$RAW/rows/biblio.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.bib")" -gt 3000 ] && mv "$DIR/new.bib" "$DIR/biblio.png"
+  curl -fsSL -m 30 -o "$DIR/new.bl" "$RAW/rows/biblio.txt?t=$T" 2>/dev/null && mv "$DIR/new.bl" "$DIR/biblio_layout.txt"
+  curl -fsSL -m 60 -o "$DIR/new.vei" "$RAW/rows/veille.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.vei")" -gt 3000 ] && mv "$DIR/new.vei" "$DIR/veille.png"
+  curl -fsSL -m 60 -o "$DIR/new.obj" "$RAW/rows/objectifs.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.obj")" -gt 3000 ] && mv "$DIR/new.obj" "$DIR/objectifs.png"
+  # garde les images de chaque ligne en local : les cochages ne dépendent plus du réseau
+  while read k i y0 y1 dn; do
+    [ -n "$k" ] || continue
+    for st in 0 1; do
+      curl -fsSL -m 15 -o "$DIR/rows_$k${i}_$st.tmp" "$RAW/rows/$k${i}_$st.png?t=$T" 2>/dev/null && [ -s "$DIR/rows_$k${i}_$st.tmp" ] && mv "$DIR/rows_$k${i}_$st.tmp" "$DIR/rows_$k${i}_$st.png"
+    done
+  done < "$LAY"
+else
+  rm -f "$DIR/new.png" "$DIR/new.lay"
+fi
+echo "telechargement fini" >> "$LOG"
+
+# l'image a changé pendant l'affichage : on la repose, sauf si l'écran est utilisé
+APRES=$(md5sum "$IMG" 2>/dev/null | cut -d' ' -f1)
+if [ "$AVANT" != "$APRES" ] && [ "$RATTRAPE" != "1" ] && [ -f "$DIR/en_cours" ] && [ ! -f "$DIR/interagi" ]; then
+  "$FBINK" -q -g file="$IMG"
+  echo "ecran redessine (image neuve)" >> "$LOG"
+fi
+exit 0
