@@ -19,15 +19,15 @@
   ],
   "todos": [
     {
+      "t": "Répondre à FedEx et à la Meuf",
+      "done": false
+    },
+    {
       "t": "Appeler CM",
       "done": false
     },
     {
       "t": "Maj planing",
-      "done": false
-    },
-    {
-      "t": "Répondre à FedEx et à la Meuf",
       "done": false
     }
   ],
@@ -43,5 +43,5 @@
     }
   ],
   "v": 1,
-  "maj": 1795984929
+  "maj": 1795984932
 }
