@@ -11,6 +11,10 @@
     {
       "t": "Vidange citan",
       "done": false
+    },
+    {
+      "t": "Nouveaux clients",
+      "done": false
     }
   ],
   "todos": [
@@ -35,5 +39,5 @@
     }
   ],
   "v": 1,
-  "maj": 1795984402
+  "maj": 1795984734
 }
