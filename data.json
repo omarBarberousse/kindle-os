@@ -7,7 +7,7 @@
     },
     {
       "t": "Gérer Vinted",
-      "done": false
+      "done": true
     },
     {
       "t": "Muscu",
@@ -30,5 +30,5 @@
     }
   ],
   "v": 1,
-  "maj": 1795982069
+  "maj": 1795982540
 }
