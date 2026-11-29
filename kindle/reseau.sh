@@ -117,11 +117,16 @@ if curl -fsSL -m 60 -o "$DIR/new.png" "$RAW/dashboard.png?t=$T" 2>/dev/null && [
 
   # L'image venue de GitHub peut ignorer un cochage, si l'exécution qui le portait
   # a été annulée par une autre. On compare, on rétablit et on renvoie.
+  # Un changement fait ailleurs (iPhone) après notre toucher l'emporte : on ne
+  # rétablit que les cochages plus récents que la dernière modification connue.
+  STAMP=$(curl -fsSL -m 20 "$RAW/rows/maj.txt?t=$T" 2>/dev/null | tr -dc 0-9)
+  [ -n "$STAMP" ] || STAMP=0
   if [ -f "$DIR/recent.txt" ]; then
     N=$(date +%s)
     while read ts k i dn; do
       [ -n "$ts" ] || continue
       [ $((N - ts)) -lt 3600 ] || continue
+      [ "$ts" -gt "$STAMP" ] || continue
       cur=$(awk -v k="$k" -v i="$i" '$1==k && $2==i {print $5}' "$LAY" 2>/dev/null)
       [ -n "$cur" ] || continue
       [ "$cur" = "$dn" ] && continue

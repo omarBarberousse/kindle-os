@@ -161,6 +161,8 @@ def tranche(wx, debut, fin):
 now = datetime.now(ZoneInfo("Europe/Paris"))
 data = json.load(open("data.json", encoding="utf-8"))
 wx = weather()
+# Données pour la page iPhone (rows/site.json)
+SITE = {}
 
 img = Image.new("L", (W, H), PAPER)
 d = ImageDraw.Draw(img)
@@ -334,6 +336,9 @@ if wx:
         cases.append(("DEMAIN", agg_d))
     while len(cases) < 3:
         cases.append(("", None))
+    SITE["meteo"] = {"temp": round(cur["temperature_2m"]), "ciel": kind_of(cur["weather_code"])[1],
+                     "cases": [{"lab": l, "tmax": round(a["tmax"]), "tmin": round(a["tmin"]),
+                                "pluie": a["pluie"], "ciel": kind_of(a["code"])[0]} for l, a in cases[:3] if a]}
     for i, (lab, agg) in enumerate(cases[:3]):
         x0 = P + first_w + i * rest_w
         d.line([(x0, y), (x0, y + box_h)], fill=INK, width=2)
@@ -387,6 +392,7 @@ if rd.get("title"):
         pct = round(100 * min(int(rd.get("page", 0)), int(rd["pages"])) / int(rd["pages"]))
     elif rd.get("progress") is not None:
         pct = int(rd["progress"])
+    SITE["lecture"] = {"title": rd["title"], "page": rd.get("page"), "pages": rd.get("pages"), "pct": pct}
     rh = px(80) if pct is not None else px(60)
     d.rectangle([P, y, W - P, y + rh], outline=INK, width=4)
     ly = y + px(26) if pct is not None else y + rh / 2
@@ -567,6 +573,7 @@ def make_veille():
     recents = [a for a in arts if (now - heure_releve(a["t"])).total_seconds() < 86400]
     if not recents:
         recents = arts[:8]
+    SITE["veille"] = [{"titre": a["titre"], "t": a["t"], "lien": a.get("lien", ""), "pts": a.get("pts") or []} for a in recents[:12]]
     if not recents:
         dr.text((W // 2, H // 2), "Flux indisponible", font=sans(15, True), fill=GREY, anchor="mm")
     montres, reste = 0, []
@@ -661,6 +668,7 @@ def make_objectifs():
         sem = min(fait // 7 + 1, 13)
         etat = f"Semaine {sem} sur 13"
         part = min(max(fait / total, 0.0), 1.0)
+    SITE["cycle"] = dict(c, etat=etat, part=round(part, 3))
     bw = W - 2 * P - px(230)
     dr.rectangle([P, y, P + bw, y + px(26)], outline=INK, width=3)
     if part > 0:
@@ -698,3 +706,11 @@ def make_objectifs():
 
 
 make_objectifs()
+
+SITE["maj"] = now.isoformat()
+SITE["semaine"] = wk
+json.dump(SITE, open("rows/site.json", "w", encoding="utf-8"), ensure_ascii=False)
+# horodatage du dernier changement de data.json : le Kindle ne rétablit
+# que ses cochages plus récents que celui-ci
+with open("rows/maj.txt", "w") as fh:
+    fh.write(str(int(data.get("maj", 0) or 0)))

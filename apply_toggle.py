@@ -1,4 +1,4 @@
-import json, os
+import json, os, time
 
 # L'état complet des cases est envoyé à chaque toucher : si plusieurs envois arrivent
 # en même temps et que GitHub en abandonne un, le dernier contient quand même tout.
@@ -43,6 +43,7 @@ if not changed:
         print("OK", kind, idx, done)
 
 if changed:
+    data["maj"] = int(time.time())
     json.dump(data, open("data.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 else:
     print("rien à faire")

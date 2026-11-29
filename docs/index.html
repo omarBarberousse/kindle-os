@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kindle OS">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icone.png">
+<title>Kindle OS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,500;0,700;1,700&family=Inter:wght@500;600&display=swap">
+<style>
+/* VOICE  calme, personnel, l'édition de poche du tableau du Kindle
+   IDEA   la page d'un écran à encre : papier, encre, rien d'autre
+   PICTURE la liste du jour elle-même, en haut, sous une date discrète
+   COLOUR papier neutre et encre ; la nuit, l'inverse
+   TYPE   Gelasio pour les titres et les tâches, Inter pour l'interface */
+:root{color-scheme:light dark;--bg:light-dark(#ecebe7,#121212);--ink:light-dark(#141414,#ecebe7);--mute:light-dark(#5f5f5b,#9b9b96);--line:light-dark(#141414,#ecebe7);--soft:light-dark(#d9d8d3,#2a2a2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto;padding:0 18px}
+header{display:grid;grid-template-columns:1fr auto;align-items:start;gap:2px 12px;padding:16px 0 10px;border-bottom:3px solid var(--line)}
+.date{font:600 14px Inter;letter-spacing:.02em}
+.etat{font:500 13px Inter;color:var(--mute);grid-column:1}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.icone-btn{width:44px;height:44px;display:grid;place-items:center;margin:-10px -12px 0 0;grid-column:2;grid-row:1/3}
+.meteo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:3px solid var(--line);margin:16px 0 6px}
+.meteo>div{padding:10px 6px;text-align:center;border-left:2px solid var(--line)}
+.meteo>div:first-child{border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.meteo .t{font:700 clamp(28px,8vw,36px)/1 Gelasio,serif}
+.meteo .l{font:600 10.5px/1.2 Inter;color:var(--mute);text-transform:uppercase;min-height:2.4em;display:flex;align-items:center;justify-content:center}
+.meteo .v{font:600 14px Inter;white-space:nowrap}
+.meteo .p{font:500 12px Inter;color:var(--mute);white-space:nowrap}
+.meteo svg{display:block;margin:4px auto}
+.sec{margin-top:22px}
+.sec h2{display:flex;justify-content:space-between;align-items:center;font:600 13px Inter;color:var(--mute);margin:0;padding:8px 0;border-top:3px solid var(--line);border-bottom:1.5px solid var(--line)}
+.sec h2 button{font:600 13px Inter;color:var(--ink);min-height:36px;padding:0 4px}
+ul{list-style:none;margin:0;padding:0}
+.ligne{display:flex;align-items:center;gap:14px;min-height:58px;border-bottom:1.5px solid var(--soft);width:100%;text-align:left}
+.case{flex:none;width:26px;height:26px;border:3px solid var(--line);display:grid;place-items:center;transition:background .15s}
+.fait .case{background:var(--ink)}
+.case svg{opacity:0}.fait .case svg{opacity:1}
+.lib{font:500 20px/1.25 Gelasio,serif;flex:1}
+.fait .lib{color:var(--mute);text-decoration:line-through;text-decoration-thickness:1.5px}
+.vide{font:500 19px Gelasio,serif;color:var(--mute);padding:16px 0;border-bottom:1.5px solid var(--soft)}
+.edit{display:flex;gap:8px;align-items:center;min-height:58px;border-bottom:1.5px solid var(--soft)}
+input[type=text],input[type=number],input[type=password]{font:500 16px Inter;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:0;padding:9px 10px;width:100%;min-height:44px}
+.suppr{flex:none;width:44px;height:44px;font:600 22px Inter;color:var(--mute)}
+.ajout{display:flex;gap:8px;padding:10px 0}
+.plein{flex:none;min-height:44px;padding:0 16px;background:var(--ink);color:var(--bg);font:600 15px Inter}
+.lecture{border:3px solid var(--line);padding:14px;margin-top:22px}
+.lecture .tt{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.lecture b{font:700 21px Gelasio,serif}
+.lecture .pc{font:600 20px Inter}
+.barre{height:14px;border:2px solid var(--line);margin:12px 0}
+.barre i{display:block;height:100%;background:var(--ink);transition:width .3s}
+.pas{display:flex;align-items:center;gap:8px}
+.pas button{width:44px;height:44px;border:2px solid var(--line);font:600 20px Inter}
+.pas input{width:84px;text-align:center}
+.pas span{color:var(--mute);font-size:15px;white-space:nowrap}
+.obj{padding:16px 0;border-bottom:1.5px solid var(--soft);display:grid;grid-template-columns:34px 1fr;gap:4px 10px}
+.obj .n{font:700 26px/1.1 Gelasio,serif;color:var(--mute)}
+.obj h3{font:700 21px/1.2 Gelasio,serif;margin:0}
+.obj p{margin:0;color:var(--mute);font-size:15px;grid-column:2}
+.ech{display:grid;grid-template-columns:9.5em 1fr;gap:6px 12px;padding:8px 0;border-bottom:1.5px solid var(--soft);font-size:15px}
+.ech span:first-child{color:var(--mute);font-weight:600;font-size:13.5px}
+.rit{color:var(--mute);font-size:14px;padding:14px 0}
+.art{padding:14px 0;border-bottom:1.5px solid var(--soft);display:grid;grid-template-columns:4.6em 1fr;gap:2px 12px}
+.art time{font:600 12.5px Inter;color:var(--mute);padding-top:4px;white-space:nowrap}
+.art a{font:700 18.5px/1.3 Gelasio,serif;color:var(--ink);text-decoration:none}
+.art ul{grid-column:2;margin-top:6px}
+.art li{color:var(--mute);font-size:14.5px;padding-left:14px;position:relative}
+.art li::before{content:"•";position:absolute;left:0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:3px solid var(--line);padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:center}
+nav div{display:grid;grid-template-columns:repeat(3,1fr);width:100%;max-width:560px}
+nav button{min-height:58px;font:600 13px Inter;letter-spacing:.03em;border-left:2px solid var(--line)}
+nav button:first-child{border-left:0}
+nav button[aria-current=true]{background:var(--ink);color:var(--bg)}
+.bandeau{margin-top:16px;border:2px dashed var(--line);padding:12px 14px;font-size:15px}
+.bandeau button{text-decoration:underline;font-weight:600}
+.voile{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.voile.ouvert{display:flex}
+.feuille{background:var(--bg);border-top:3px solid var(--line);width:100%;max-width:560px;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+.feuille h3{font:700 22px Gelasio,serif;margin:0 0 6px}
+.feuille p{color:var(--mute);font-size:14.5px;margin:6px 0 14px}
+.rang{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.rang button{min-height:44px;padding:0 14px;border:2px solid var(--line);font-weight:600}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="date" id="date"></span>
+    <button class="icone-btn" id="reglages" aria-label="Réglages">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
+    </button>
+    <span class="etat" id="sync">Chargement…</span>
+  </header>
+
+  <section id="v-jour">
+    <div class="meteo" id="meteo" hidden></div>
+    <div class="bandeau" id="sansjeton" hidden>Lecture seule. <button id="ouvrir-jeton">Ajoute ton jeton GitHub</button> pour cocher et modifier depuis l'iPhone.</div>
+    <div class="sec"><h2>PRIORITÉS DE LA SEMAINE <button data-edit="priorities">Modifier</button></h2><ul id="l-priorities"></ul></div>
+    <div class="sec"><h2>À FAIRE AUJOURD'HUI <button data-edit="todos">Modifier</button></h2><ul id="l-todos"></ul></div>
+    <div class="lecture" id="lecture" hidden>
+      <div class="tt"><b id="lec-titre"></b><span class="pc" id="lec-pc"></span></div>
+      <div class="barre"><i id="lec-barre"></i></div>
+      <div class="pas"><button id="moins" aria-label="Page précédente">−</button><input type="number" id="page" inputmode="numeric" aria-label="Page actuelle"><span id="sur"></span><button id="plus" aria-label="Page suivante">+</button></div>
+    </div>
+  </section>
+
+  <section id="v-obj" hidden></section>
+  <section id="v-veille" hidden></section>
+</div>
+
+<nav><div>
+  <button data-vue="jour" aria-current="true">AUJOURD'HUI</button>
+  <button data-vue="obj">OBJECTIFS</button>
+  <button data-vue="veille">VEILLE</button>
+</div></nav>
+
+<div class="voile" id="voile"><div class="feuille" role="dialog" aria-labelledby="f-t">
+  <h3 id="f-t">Jeton GitHub</h3>
+  <p>Il permet à cette page d'écrire dans le dépôt <b>kindle-os</b>, comme le fait le Kindle. Il reste sur cet iPhone, dans ce navigateur, et n'est envoyé qu'à GitHub.</p>
+  <input type="password" id="jeton" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+  <div class="rang"><button id="j-ok">Enregistrer</button><button id="j-oubli">Oublier le jeton</button><button id="j-fermer">Fermer</button></div>
+  <div class="rang"><button id="recharger">Actualiser les données</button></div>
+</div></div>
+
+<script>
+{
+const REPO = "omarBarberousse/kindle-os";
+const RAW = "https://raw.githubusercontent.com/" + REPO + "/main/";
+const API = "https://api.github.com/repos/" + REPO + "/contents/data.json";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const lire = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+
+let DATA = null, SITE = {}, SHA = null, edition = {}, minuterie = null, envoi = false;
+const jeton = () => lire("kos_jeton");
+
+const items = l => (l || []).map(x => typeof x === "string" ? {t: x, done: false} : {t: String(x.t ?? ""), done: !!x.done});
+const b64 = s => { const b = new TextEncoder().encode(s); let r = ""; for (const x of b) r += String.fromCharCode(x); return btoa(r); };
+const deb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+
+let SEM = "";
+function etat(t) { $("sync").textContent = (SEM ? SEM + " · " : "") + t; }
+
+async function charger() {
+  etat("Chargement…");
+  try {
+    if (jeton()) {
+      const r = await fetch(API + "?t=" + Date.now(), {headers: {Authorization: "Bearer " + jeton(), Accept: "application/vnd.github+json"}, cache: "no-store"});
+      if (!r.ok) throw new Error(r.status === 401 ? "jeton refusé" : "GitHub " + r.status);
+      const j = await r.json(); SHA = j.sha; DATA = JSON.parse(deb64(j.content));
+    } else {
+      DATA = await (await fetch(RAW + "data.json?t=" + Date.now(), {cache: "no-store"})).json();
+    }
+    try { SITE = await (await fetch(RAW + "rows/site.json?t=" + Date.now(), {cache: "no-store"})).json(); } catch (e) { SITE = {}; }
+    DATA.todos = items(DATA.todos); DATA.priorities = items(DATA.priorities);
+    rendre(); etat("À jour");
+  } catch (e) { etat("Hors ligne"); if (!DATA) $("l-todos").innerHTML = '<li class="vide">Impossible de charger les données.</li>'; }
+}
+
+/* ---------- enregistrement : on repart toujours de la version la plus récente ---------- */
+function planifier() { clearTimeout(minuterie); etat("Modifié…"); minuterie = setTimeout(enregistrer, 1200); }
+async function enregistrer(essai = 0) {
+  minuterie = null;
+  if (!jeton() || envoi) { if (envoi) planifier(); return; }
+  envoi = true; etat("Envoi…");
+  try {
+    const h = {Authorization: "Bearer " + jeton(), Accept: "application/vnd.github+json"};
+    const r = await fetch(API + "?t=" + Date.now(), {headers: h, cache: "no-store"});
+    if (!r.ok) throw new Error("lecture " + r.status);
+    const j = await r.json();
+    const dist = JSON.parse(deb64(j.content));
+    dist.todos = DATA.todos; dist.priorities = DATA.priorities;
+    if (DATA.reading) dist.reading = Object.assign({}, dist.reading, {page: DATA.reading.page, pages: DATA.reading.pages});
+    dist.maj = Math.floor(Date.now() / 1000);
+    const p = await fetch(API, {method: "PUT", headers: Object.assign({"Content-Type": "application/json"}, h),
+      body: JSON.stringify({message: "Depuis l'iPhone", sha: j.sha, content: b64(JSON.stringify(dist, null, 2) + "\n")})});
+    if (p.status === 409 && essai < 2) { envoi = false; return enregistrer(essai + 1); }
+    if (!p.ok) throw new Error("écriture " + p.status);
+    SHA = (await p.json()).content.sha;
+    etat("Enregistré, le Kindle suit");
+  } catch (e) { etat("Échec de l'envoi"); }
+  envoi = false;
+}
+
+/* ---------- affichage ---------- */
+const CIEL = {
+  clear: '<circle cx="16" cy="16" r="6"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M6.8 6.8l2.8 2.8M22.4 22.4l2.8 2.8M6.8 25.2l2.8-2.8M22.4 9.6l2.8-2.8"/>',
+  partly: '<circle cx="12" cy="11" r="4.5"/><path d="M12 2.5v2.5M4 11H1.5M6 5l1.7 1.7M18 5l-1.7 1.7"/><path d="M10 26h14a5 5 0 0 0 0-10 7 7 0 0 0-13.4 2A4 4 0 0 0 10 26z"/>',
+  cloudy: '<path d="M8 25h16a6 6 0 0 0 0-12 8 8 0 0 0-15.4 2.3A5 5 0 0 0 8 25z"/>',
+  rain: '<path d="M8 20h16a6 6 0 0 0 0-12 8 8 0 0 0-15.4 2.3A5 5 0 0 0 8 20z"/><path d="M11 24l-2 4M17 24l-2 4M23 24l-2 4"/>'
+};
+const ico = (k, s = 30) => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">' + (CIEL[k] || CIEL.cloudy) + '</svg>';
+const COCHE = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--bg)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
+
+function rendre() {
+  const d = new Date();
+  $("date").textContent = d.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"}).toUpperCase();
+  SEM = SITE.semaine >= 1 && SITE.semaine <= 12 ? "Semaine " + SITE.semaine + " sur 12" : "";
+  $("sansjeton").hidden = !!jeton();
+  const m = SITE.meteo;
+  if (m && m.cases) {
+    $("meteo").hidden = false;
+    $("meteo").innerHTML = '<div><span class="t">' + esc(m.temp) + '°</span><span class="p">' + esc(m.ciel) + '</span></div>'
+      + m.cases.map(c => '<div><div class="l">' + esc(c.lab) + '</div>' + ico(c.ciel) + '<div class="v">' + esc(c.tmax) + '° / ' + esc(c.tmin) + '°</div><div class="p">pluie ' + esc(c.pluie) + ' %</div></div>').join("");
+  }
+  liste("priorities", "Aucune priorité cette semaine");
+  liste("todos", "Rien de prévu");
+  lecture(); objectifs(); veille();
+}
+
+function liste(cle, videTxt) {
+  const ul = $("l-" + cle), l = DATA[cle];
+  document.querySelector('[data-edit="' + cle + '"]').textContent = edition[cle] ? "Terminé" : "Modifier";
+  document.querySelector('[data-edit="' + cle + '"]').hidden = !jeton();
+  if (edition[cle]) {
+    ul.innerHTML = l.map((x, i) => '<li class="edit"><input type="text" value="' + esc(x.t) + '" data-cle="' + cle + '" data-i="' + i + '" aria-label="Intitulé"><button class="suppr" data-sup="' + cle + '" data-i="' + i + '" aria-label="Supprimer">×</button></li>').join("")
+      + '<li class="ajout"><input type="text" id="nv-' + cle + '" placeholder="Nouvelle ligne" aria-label="Nouvelle ligne"><button class="plein" data-ajout="' + cle + '">Ajouter</button></li>';
+    return;
+  }
+  ul.innerHTML = l.length ? l.map((x, i) => '<li><button class="ligne' + (x.done ? " fait" : "") + '" data-coche="' + cle + '" data-i="' + i + '" aria-pressed="' + x.done + '"><span class="case">' + COCHE + '</span><span class="lib">' + esc(x.t) + '</span></button></li>').join("")
+    : '<li class="vide">' + esc(videTxt) + '</li>';
+}
+
+function lecture() {
+  const r = DATA.reading || {}, s = SITE.lecture || {};
+  const pages = +r.pages || +s.pages, page = r.page != null ? +r.page : +s.page;
+  if (!r.title || !pages) { $("lecture").hidden = true; return; }
+  if (r.page == null) r.page = page; if (!r.pages) r.pages = pages;
+  const pc = Math.round(100 * Math.min(page, pages) / pages);
+  $("lecture").hidden = false;
+  $("lec-titre").textContent = r.title; $("lec-pc").textContent = pc + " %";
+  $("lec-barre").style.width = pc + "%"; $("sur").textContent = "sur " + pages;
+  if (document.activeElement !== $("page")) $("page").value = page;
+  for (const id of ["moins", "plus", "page"]) $(id).disabled = !jeton();
+}
+
+function objectifs() {
+  const c = SITE.cycle; if (!c) { $("v-obj").innerHTML = '<p class="vide">Objectifs indisponibles.</p>'; return; }
+  const f = s => { const d = new Date(s); return d.toLocaleDateString("fr-FR", {day: "numeric", month: "short"}); };
+  $("v-obj").innerHTML = '<div class="sec"><h2>CYCLE DU ' + esc(f(c.debut)).toUpperCase() + ' AU ' + esc(f(c.fin)).toUpperCase() + '<span>' + esc(c.etat) + '</span></h2></div>'
+    + '<div class="barre"><i style="width:' + (Math.max(0, Math.min(1, +c.part || 0)) * 100) + '%"></i></div>'
+    + (c.objectifs || []).map((o, i) => '<div class="obj"><span class="n">' + (i + 1) + '</span><h3>' + esc(o.t) + '</h3><p>' + esc(o.cible) + '</p></div>').join("")
+    + '<div class="sec"><h2>À NE PAS RATER</h2>' + (c.echeances || []).map(e => '<div class="ech"><span>' + esc(e.q) + '</span><span>' + esc(e.t) + '</span></div>').join("") + '</div>'
+    + (c.rituels ? '<p class="rit">' + esc(c.rituels) + '</p>' : "");
+}
+
+function veille() {
+  const v = SITE.veille || [];
+  const h = t => { const d = new Date(t), auj = new Date().toDateString() === d.toDateString();
+    return (auj ? "" : d.toLocaleDateString("fr-FR", {weekday: "short"}).toUpperCase() + " ") + d.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}).replace(":", "h"); };
+  $("v-veille").innerHTML = '<div class="sec"><h2>VEILLE MMA<span>LA SUEUR</span></h2></div>'
+    + (v.length ? v.map(a => '<article class="art"><time>' + esc(h(a.t)) + '</time>'
+      + (a.lien && /^https:\/\//.test(a.lien) ? '<a href="' + esc(a.lien) + '" target="_blank" rel="noopener">' + esc(a.titre) + '</a>' : '<a>' + esc(a.titre) + '</a>')
+      + (a.pts && a.pts.length ? '<ul>' + a.pts.map(p => '<li>' + esc(p) + '</li>').join("") + '</ul>' : "") + '</article>').join("")
+      : '<p class="vide">Aucun article ces dernières 24 heures.</p>');
+}
+
+/* ---------- interactions ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.coche && jeton()) {
+    const x = DATA[b.dataset.coche][+b.dataset.i]; x.done = !x.done; liste(b.dataset.coche); planifier();
+  } else if (b.dataset.coche) { ouvrir(); }
+  else if (b.dataset.edit) { edition[b.dataset.edit] = !edition[b.dataset.edit]; liste(b.dataset.edit); }
+  else if (b.dataset.sup) { DATA[b.dataset.sup].splice(+b.dataset.i, 1); liste(b.dataset.sup); planifier(); }
+  else if (b.dataset.ajout) {
+    const k = b.dataset.ajout, inp = $("nv-" + k), t = inp.value.trim();
+    if (t) { DATA[k].push({t, done: false}); liste(k); planifier(); $("nv-" + k).focus(); }
+  } else if (b.dataset.vue) {
+    for (const n of document.querySelectorAll("nav button")) n.setAttribute("aria-current", n === b);
+    for (const v of ["jour", "obj", "veille"]) $("v-" + v).hidden = v !== b.dataset.vue;
+    scrollTo(0, 0);
+  }
+});
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.cle) { DATA[t.dataset.cle][+t.dataset.i].t = t.value; planifier(); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.id && e.target.id.startsWith("nv-")) document.querySelector('[data-ajout="' + e.target.id.slice(3) + '"]').click();
+});
+function page(n) {
+  const r = DATA.reading; if (!r || !jeton()) return;
+  r.page = Math.max(0, Math.min(+r.pages || 9999, n)); lecture(); planifier();
+}
+$("moins").addEventListener("click", () => page(+DATA.reading.page - 1));
+$("plus").addEventListener("click", () => page(+DATA.reading.page + 1));
+$("page").addEventListener("change", e => page(parseInt(e.target.value, 10) || 0));
+
+function ouvrir() { $("jeton").value = jeton() || ""; $("voile").classList.add("ouvert"); }
+function fermer() { $("voile").classList.remove("ouvert"); }
+$("reglages").addEventListener("click", ouvrir);
+$("ouvrir-jeton").addEventListener("click", ouvrir);
+$("j-fermer").addEventListener("click", fermer);
+$("voile").addEventListener("click", e => { if (e.target.id === "voile") fermer(); });
+$("j-ok").addEventListener("click", () => { const v = $("jeton").value.trim(); ecrire("kos_jeton", v || null); fermer(); charger(); });
+$("j-oubli").addEventListener("click", () => { ecrire("kos_jeton", null); $("jeton").value = ""; fermer(); charger(); });
+$("recharger").addEventListener("click", () => { fermer(); charger(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !envoi && !minuterie) charger(); });
+addEventListener("pagehide", () => { if (minuterie) { clearTimeout(minuterie); enregistrer(); } });
+
+charger();
+}
+</script>
+</body>
+</html>
