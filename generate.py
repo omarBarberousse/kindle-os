@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Génère dashboard.png (1072x1448) pour le Kindle à partir de data.json + météo Open-Meteo."""
-import glob, json, math, os, sys, urllib.request
+import glob, html, json, math, os, re, sys, urllib.request
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 from datetime import datetime, timedelta, time as dtime
 from collections import Counter
 from zoneinfo import ZoneInfo
@@ -167,8 +169,8 @@ TAB_Y = H - px(62)
 
 
 def tabbar(dr, active):
-    labels = ["ACCUEIL", "BIBLIOTHÈQUE", "QUITTER"]
-    cw = W / 3.0
+    labels = ["ACCUEIL", "BIBLIOTHÈQUE", "VEILLE", "QUITTER"]
+    cw = W / 4.0
     dr.line([(0, TAB_Y), (W, TAB_Y)], fill=INK, width=4)
     for i, lab in enumerate(labels):
         x0 = int(i * cw)
@@ -176,7 +178,7 @@ def tabbar(dr, active):
             dr.rectangle([x0, TAB_Y + 2, int((i + 1) * cw), H], fill=INK)
         elif i > 0:
             dr.line([(x0, TAB_Y), (x0, H)], fill=INK, width=2)
-        dr.text((x0 + cw / 2, TAB_Y + (H - TAB_Y) / 2), lab, font=sans(14), fill=PAPER if i == active else INK, anchor="mm")
+        dr.text((x0 + cw / 2, TAB_Y + (H - TAB_Y) / 2), lab, font=sans(13), fill=PAPER if i == active else INK, anchor="mm")
 
 
 def text(xy, s, font, fill=INK, anchor="la"):
@@ -422,3 +424,148 @@ def make_biblio():
 make_biblio()
 
 print("OK", img.size, "contenu jusqu'à", y)
+
+
+# ---------- veille MMA (flux de La Sueur) ----------
+FLUX = "https://www.lasueur.com/feed/"
+CACHE_MMA = "rows/mma.json"
+
+
+def en_bref(lien):
+    """Les trois points de l'encadré « En bref » en tête d'article."""
+    try:
+        req = urllib.request.Request(lien, headers={"User-Agent": "kindle-os/1.0"})
+        page = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace")
+    except Exception as e:
+        print("article illisible :", lien, e)
+        return []
+    m = re.search(r"en\s*bref.{0,800}?<ul[^>]*>(.*?)</ul>", page, re.S | re.I)
+    if not m:
+        return []
+    pts = []
+    for li in re.findall(r"<li[^>]*>(.*?)</li>", m.group(1), re.S)[:3]:
+        txt = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", li))).strip()
+        if txt:
+            pts.append(txt)
+    return pts
+
+
+def articles_mma():
+    try:
+        vieux = {a["lien"]: a for a in json.load(open(CACHE_MMA)) if a.get("lien")}
+    except Exception:
+        vieux = {}
+    try:
+        req = urllib.request.Request(FLUX, headers={"User-Agent": "kindle-os/1.0"})
+        brut = urllib.request.urlopen(req, timeout=25).read()
+        try:
+            racine = ET.fromstring(brut)
+            lignes = [(it.findtext("title") or "", it.findtext("pubDate") or "", it.findtext("link") or "")
+                      for it in racine.findall("./channel/item")]
+        except Exception:  # repli si le XML porte des entités HTML
+            txt = brut.decode("utf-8", "replace")
+            lignes = list(zip(re.findall(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", txt, re.S)[1:],
+                              re.findall(r"<pubDate>(.*?)</pubDate>", txt, re.S),
+                              re.findall(r"<link>(.*?)</link>", txt, re.S)[1:]))
+        out = []
+        for titre, date, lien in lignes[:14]:
+            titre = html.unescape(titre).strip()
+            lien = lien.strip()
+            try:
+                t = parsedate_to_datetime(date.strip()).astimezone(TZ)
+            except Exception:
+                continue
+            if not titre or not lien:
+                continue
+            a = vieux.get(lien)
+            pts = a.get("pts") if a else None
+            if pts is None and (now - t).total_seconds() < 172800:
+                pts = en_bref(lien)
+            out.append({"titre": titre, "t": t.isoformat(), "lien": lien, "pts": pts or []})
+        if out:
+            os.makedirs("rows", exist_ok=True)
+            json.dump(out, open(CACHE_MMA, "w"), ensure_ascii=False)
+            return out
+    except Exception as e:
+        print("flux MMA indisponible :", e)
+    return list(vieux.values())
+
+
+def couper(dr, s, font, maxw, maxlignes=2):
+    lignes, cur, reste = [], "", False
+    mots = s.split()
+    for n, m in enumerate(mots):
+        essai = (cur + " " + m).strip()
+        if dr.textlength(essai, font=font) <= maxw or not cur:
+            cur = essai
+        else:
+            lignes.append(cur)
+            cur = m
+            if len(lignes) == maxlignes:
+                cur, reste = lignes[-1], True
+                lignes = lignes[:-1]
+                break
+    if cur and len(lignes) < maxlignes:
+        lignes.append(cur)
+    if reste:
+        while lignes and dr.textlength(lignes[-1] + " …", font=font) > maxw:
+            lignes[-1] = lignes[-1].rsplit(" ", 1)[0]
+        lignes[-1] += " …"
+    return lignes
+
+
+def make_veille():
+    arts = articles_mma()
+    im = Image.new("L", (W, H), PAPER)
+    dr = ImageDraw.Draw(im)
+    dr.text((P, px(26)), "VEILLE MMA", font=sans(14), fill=INK, anchor="la")
+    dr.text((W - P, px(26)), "LA SUEUR", font=sans(14), fill=GREY, anchor="ra")
+    y = px(58)
+    dr.line([(P, y), (W - P, y)], fill=INK, width=4)
+    y += px(18)
+    recents = [a for a in arts if (now - heure_releve(a["t"])).total_seconds() < 86400]
+    if not recents:
+        recents = arts[:8]
+    if not recents:
+        dr.text((W // 2, H // 2), "Flux indisponible", font=sans(15, True), fill=GREY, anchor="mm")
+    montres, reste = 0, []
+    for a in recents[:12]:
+        t = heure_releve(a["t"])
+        jour = "" if t.date() == now.date() else JOURS_C[t.weekday()].upper() + " "
+        pts = (a.get("pts") or [])[:3]
+        lignes = couper(dr, a["titre"], serif(19), W - 2 * P - px(104), 2)
+        besoin = len(lignes) * px(28) + len(pts) * px(25) + px(30)
+        if montres >= 4 or y + besoin > TAB_Y - px(60) or not pts:
+            reste.append((jour, t, a["titre"]))
+            continue
+        dr.text((P, y + px(3)), f"{jour}{t:%Hh%M}", font=sans(12, True), fill=GREY, anchor="la")
+        for li in lignes:
+            dr.text((P + px(104), y), li, font=serif(19), fill=INK, anchor="la")
+            y += px(28)
+        y += px(4)
+        for pt in pts:
+            for n, li in enumerate(couper(dr, pt, sans(12, True), W - 2 * P - px(128), 2)):
+                dr.text((P + px(116), y), ("• " if n == 0 else "   ") + li, font=sans(12, True), fill=GREY, anchor="la")
+                y += px(25)
+        montres += 1
+        y += px(12)
+        dr.line([(P + px(104), y), (W - P, y)], fill=GREY, width=1)
+        y += px(16)
+    if reste and y < TAB_Y - px(80):
+        dr.text((P, y), "AUSSI", font=sans(12), fill=GREY, anchor="la")
+        y += px(26)
+        for jour, t, titre in reste:
+            lignes = couper(dr, titre, serif(17), W - 2 * P - px(104), 1)
+            if y + px(26) > TAB_Y - px(34):
+                break
+            dr.text((P, y + px(2)), f"{jour}{t:%Hh%M}", font=sans(11, True), fill=GREY, anchor="la")
+            dr.text((P + px(104), y), lignes[0] if lignes else titre, font=serif(17), fill=INK, anchor="la")
+            y += px(26)
+            montres += 1
+    dr.text((W // 2, TAB_Y - px(14)),
+            f"{montres} articles · mis à jour à {now:%H:%M}", font=sans(12, True), fill=GREY, anchor="ms")
+    tabbar(dr, 2)
+    im.save("rows/veille.png", optimize=True)
+
+
+make_veille()
