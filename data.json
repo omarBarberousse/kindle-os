@@ -19,11 +19,11 @@
   ],
   "todos": [
     {
-      "t": "Maj planing",
+      "t": "Appeler CM",
       "done": false
     },
     {
-      "t": "Appeler CM",
+      "t": "Maj planing",
       "done": false
     },
     {
@@ -43,5 +43,5 @@
     }
   ],
   "v": 1,
-  "maj": 1795984745
+  "maj": 1795984929
 }
