@@ -1,0 +1,3 @@
+const r = new Request("https://omarbarberousse.github.io/kindle-os/widget.js?t=" + Date.now());
+const code = await r.loadString();
+await eval("(async()=>{" + code + "})()");
