@@ -169,8 +169,8 @@ TAB_Y = H - px(62)
 
 
 def tabbar(dr, active):
-    labels = ["ACCUEIL", "BIBLIOTHÈQUE", "VEILLE", "QUITTER"]
-    cw = W / 4.0
+    labels = ["ACCUEIL", "OBJECTIFS", "BIBLIOTHÈQUE", "VEILLE", "QUITTER"]
+    cw = W / 5.0
     dr.line([(0, TAB_Y), (W, TAB_Y)], fill=INK, width=4)
     for i, lab in enumerate(labels):
         x0 = int(i * cw)
@@ -403,7 +403,7 @@ def make_biblio():
     dr.text((P + px(14), y0 + px(16)), lib["title"], font=serif(24, True), fill=INK, anchor="la")
     dr.text((P + px(14), y0 + px(58)), lib.get("author", ""), font=sans(14, True), fill=GREY, anchor="la")
     dr.text((P + px(14), y0 + px(80)), "Touche pour ouvrir ›", font=sans(13, True), fill=GREY, anchor="la")
-    tabbar(dr, 1)
+    tabbar(dr, 2)
     im.save("rows/biblio.png", optimize=True)
     bx, by = P + px(14), y0 + px(106)
     bw, bh = W - 2 * P - px(28), px(30)
@@ -564,8 +564,96 @@ def make_veille():
             montres += 1
     dr.text((W // 2, TAB_Y - px(14)),
             f"{montres} articles · mis à jour à {now:%H:%M}", font=sans(12, True), fill=GREY, anchor="ms")
-    tabbar(dr, 2)
+    tabbar(dr, 3)
     im.save("rows/veille.png", optimize=True)
 
 
 make_veille()
+
+
+# ---------- objectifs du cycle ----------
+CYCLE_DEFAUT = {
+    "debut": "2026-12-14",
+    "fin": "2027-03-14",
+    "objectifs": [
+        {"t": "Libérer mes soirées et mes heures de conduite",
+         "cible": "Je prends toujours l'appel client, mais je n'imprime plus les LTA, "
+                  "je ne conduis plus la nuit et je n'attends plus le départ"},
+        {"t": "Sport minimal",
+         "cible": "2 séances par semaine, à heures fixes"},
+        {"t": "Vinted en routine légère",
+         "cible": "2 sessions de 30 min par semaine ; stock et trésorerie ne baissent "
+                  "plus d'un mois à l'autre"},
+    ],
+    "echeances": [
+        {"q": "Avant le 14 déc.", "t": "Sous-traitant Paris identifié, tarif négocié"},
+        {"q": "Avant le 14 déc.", "t": "Créneau 16h30–19h de Jordan : trancher"},
+        {"q": "Fin de chaque mois", "t": "Bilan Vinted dans le tableur"},
+        {"q": "Semaine du 18 janv.", "t": "Point de mi-parcours"},
+        {"q": "Semaine du 8 mars", "t": "Bilan du trimestre, cycle suivant"},
+    ],
+    "rituels": "Chaque dimanche : revue de 10 min · Chaque semaine : 2 séances de sport "
+               "· Chaque mois : 1 activité en famille",
+}
+
+
+def make_objectifs():
+    c = data.get("cycle") or CYCLE_DEFAUT
+    deb = datetime.fromisoformat(c["debut"]).date()
+    fin = datetime.fromisoformat(c["fin"]).date()
+    im = Image.new("L", (W, H), PAPER)
+    dr = ImageDraw.Draw(im)
+    dr.text((P, px(26)), "OBJECTIFS", font=sans(14), fill=INK, anchor="la")
+    dr.text((W - P, px(26)), f"{deb.day}/{deb.month:02d} → {fin.day}/{fin.month:02d}",
+            font=sans(14), fill=GREY, anchor="ra")
+    y = px(58)
+    dr.line([(P, y), (W - P, y)], fill=INK, width=4)
+    y += px(22)
+
+    # avancement du cycle
+    total = max((fin - deb).days, 1)
+    fait = (now.date() - deb).days
+    if fait < 0:
+        etat = f"Démarre dans {-fait} jour{'s' if -fait > 1 else ''}"
+        part = 0.0
+    else:
+        sem = min(fait // 7 + 1, 13)
+        etat = f"Semaine {sem} sur 13"
+        part = min(max(fait / total, 0.0), 1.0)
+    bw = W - 2 * P - px(230)
+    dr.rectangle([P, y, P + bw, y + px(26)], outline=INK, width=3)
+    if part > 0:
+        dr.rectangle([P + 3, y + 3, P + 3 + int((bw - 6) * part), y + px(26) - 3], fill=INK)
+    dr.text((P + bw + px(16), y + px(13)), etat, font=sans(14, True), fill=INK, anchor="lm")
+    y += px(54)
+
+    for n, o in enumerate(c["objectifs"], 1):
+        dr.text((P, y + px(2)), str(n), font=serif(30, True), fill=GREY, anchor="la")
+        for li in couper(dr, o["t"], serif(23, True), W - 2 * P - px(60), 2):
+            dr.text((P + px(60), y), li, font=serif(23, True), fill=INK, anchor="la")
+            y += px(34)
+        y += px(6)
+        for li in couper(dr, o.get("cible", ""), sans(13, True), W - 2 * P - px(60), 3):
+            dr.text((P + px(60), y), li, font=sans(13, True), fill=GREY, anchor="la")
+            y += px(24)
+        y += px(20)
+        dr.line([(P, y), (W - P, y)], fill=GREY, width=1)
+        y += px(22)
+
+    dr.text((P, y), "À NE PAS RATER", font=sans(12), fill=GREY, anchor="la")
+    y += px(30)
+    for e in c["echeances"]:
+        if y + px(28) > TAB_Y - px(64):
+            break
+        dr.text((P, y), e["q"], font=sans(12, True), fill=GREY, anchor="la")
+        li = couper(dr, e["t"], serif(17), W - 2 * P - px(210), 1)
+        dr.text((P + px(210), y - px(1)), li[0] if li else e["t"], font=serif(17), fill=INK, anchor="la")
+        y += px(28)
+
+    for n, li in enumerate(couper(dr, c.get("rituels", ""), sans(12, True), W - 2 * P, 2)):
+        dr.text((W // 2, TAB_Y - px(40) + n * px(22)), li, font=sans(12, True), fill=GREY, anchor="ma")
+    tabbar(dr, 1)
+    im.save("rows/objectifs.png", optimize=True)
+
+
+make_objectifs()
