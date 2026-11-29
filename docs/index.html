@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icone.png">
 <title>Kindle OS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,500;0,700;1,700&family=Inter:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,500;0,700;1,700&family=Inter:wght@500;600&family=Patrick+Hand&display=swap">
 <style>
 /* VOICE  calme, personnel, l'édition de poche du tableau du Kindle
    IDEA   la page d'un écran à encre : papier, encre, rien d'autre
@@ -91,6 +91,38 @@ nav button[aria-current=true]{background:var(--ink);color:var(--bg)}
 .rang button{min-height:44px;padding:0 14px;border:2px solid var(--line);font-weight:600}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* SKETCH  traits tremblés, écriture à la main, papier quadrillé léger */
+:root{--hand:"Patrick Hand","Gelasio",cursive;--r1:255px 12px 225px 14px/14px 225px 12px 255px;--r2:14px 240px 12px 250px/250px 12px 235px 14px;--grille:light-dark(#d9d8d3,#222)}
+body{background-image:radial-gradient(var(--grille) 1px,transparent 1.2px);background-size:22px 22px}
+.meteo .t,.lib,.vide,.lecture b,.obj h3,.obj .n,.art a,.feuille h3{font-family:var(--hand);font-weight:400}
+.lib{font-size:23px}.lecture b{font-size:25px}.obj h3{font-size:25px}.art a{font-size:21px}.meteo .t{font-size:clamp(32px,9vw,40px)}
+header{border-bottom:0;position:relative;padding-bottom:14px}
+header::after,.sec h2::before,nav::before{content:"";position:absolute;left:0;right:0;height:6px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='6' viewBox='0 0 60 6'%3E%3Cpath d='M0 3q7.5-3 15 0t15 0 15 0 15 0' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x;background-size:60px 6px}
+header::after{bottom:0}
+.sec h2{border:0;position:relative;padding:12px 0 8px}
+.sec h2::before{top:0}
+.sec h2::after{content:"";position:absolute;left:0;right:0;bottom:0;border-bottom:1.5px dashed var(--soft)}
+.meteo{border:2px solid var(--line);border-radius:var(--r1);transform:rotate(-.4deg);padding:2px 0}
+.meteo>div{border-left:1.5px dashed var(--line)}
+.case{border:2px solid var(--line);border-radius:var(--r2);transform:rotate(-3deg)}
+.ligne:nth-child(even) .case{transform:rotate(2.5deg)}
+.fait .case{background:transparent}.fait .case svg{opacity:1;stroke:var(--ink)}
+.fait .lib{text-decoration-thickness:2px}
+.ligne,.edit,.obj,.ech,.art,.vide{border-bottom:1.5px dashed var(--soft)}
+.lecture{border:2px solid var(--line);border-radius:var(--r2);transform:rotate(.4deg)}
+.barre{border:2px solid var(--line);border-radius:var(--r1);height:16px;overflow:hidden}
+.barre i{background:repeating-linear-gradient(-45deg,var(--ink) 0 3px,transparent 3px 6px)}
+.bandeau{border:2px dashed var(--line);border-radius:var(--r1)}
+input[type=text],input[type=number],input[type=password]{border:2px solid var(--line);border-radius:var(--r1)}
+.plein,.rang button,.pas button{border-radius:var(--r2)}
+.pas button{border:2px solid var(--line)}
+nav{border-top:0;position:fixed}
+nav::before{top:-3px}
+nav button{border-left:1.5px dashed var(--line);font-family:var(--hand);font-size:16px;font-weight:400;letter-spacing:0}
+nav button{padding:0 2px;white-space:nowrap}
+nav button[aria-current=true]{border-radius:var(--r1);margin:6px 5px;min-height:46px}
+.feuille{border-top:2px solid var(--line);border-radius:18px 18px 0 0}
 </style>
 </head>
 <body>
