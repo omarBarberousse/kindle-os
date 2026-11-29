@@ -1,6 +1,7 @@
 #!/bin/sh
 # Name: Tableau de bord
 # Author: Kindle OS
+# Icon: /mnt/us/kindle-os/icone-tableau.png
 # kindle-os : lanceur fixe (documents/tableau-de-bord.sh sur le Kindle).
 # Le vrai tableau, kindle-os/tdb.sh, se met à jour tout seul depuis GitHub.
 # Si une nouvelle version plante dès le démarrage, on revient à la précédente.

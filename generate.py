@@ -416,15 +416,39 @@ def make_biblio():
     dr = ImageDraw.Draw(im)
     dr.text((P, px(26)), "BIBLIOTHÈQUE", font=sans(14), fill=INK, anchor="la")
     y0 = px(70)
-    h = px(150)
+    h = px(200)
     dr.rectangle([P, y0, W - P, y0 + h], outline=INK, width=4)
-    dr.text((P + px(14), y0 + px(16)), lib["title"], font=serif(24, True), fill=INK, anchor="la")
-    dr.text((P + px(14), y0 + px(58)), lib.get("author", ""), font=sans(14, True), fill=GREY, anchor="la")
-    dr.text((P + px(14), y0 + px(80)), "Touche pour ouvrir ›", font=sans(13, True), fill=GREY, anchor="la")
+    # couverture à gauche si elle existe (assets/<cover> ou assets/babylone.png)
+    cov = lib.get("cover") or "assets/babylone.png"
+    tx = P + px(14)
+    if os.path.exists(cov):
+        ch = h - px(24)
+        c = Image.open(cov).convert("L")
+        c = c.resize((int(ch * c.width / c.height), ch), Image.LANCZOS)
+        im.paste(c, (P + px(12), y0 + px(12)))
+        tx = P + px(12) + c.width + px(16)
+    # titre sur deux lignes au plus
+    ft = serif(21, True)
+    largeur = W - P - px(14) - tx
+    mots, lignes, cur = lib["title"].split(), [], ""
+    for m in mots:
+        essai = (cur + " " + m).strip()
+        if dr.textlength(essai, font=ft) <= largeur or not cur:
+            cur = essai
+        else:
+            lignes.append(cur)
+            cur = m
+    lignes.append(cur)
+    ty = y0 + px(16)
+    for li in lignes[:2]:
+        dr.text((tx, ty), li, font=ft, fill=INK, anchor="la")
+        ty += px(30)
+    dr.text((tx, ty + px(8)), lib.get("author", ""), font=sans(14, True), fill=GREY, anchor="la")
+    dr.text((tx, ty + px(32)), "Touche pour ouvrir ›", font=sans(13, True), fill=GREY, anchor="la")
     tabbar(dr, 2)
     im.save("rows/biblio.png", optimize=True)
-    bx, by = P + px(14), y0 + px(106)
-    bw, bh = W - 2 * P - px(28), px(30)
+    bx, by = tx, y0 + h - px(46)
+    bw, bh = W - P - px(14) - tx, px(30)
     track = bw - px(84)
     for st in range(21):
         b = Image.new("L", (bw, bh), PAPER)
@@ -437,7 +461,6 @@ def make_biblio():
         b.save(f"rows/bar_{st}.png", optimize=True)
     with open("rows/biblio.txt", "w") as fh:
         fh.write(f"card {y0} {y0 + h}\nbar {bx} {by}\n")
-
 
 make_biblio()
 

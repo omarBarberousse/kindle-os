@@ -64,6 +64,27 @@ if [ $ok = 1 ]; then
 fi
 rm -rf "$DIR/maj"
 
+# Scripts de la bibliothèque (documents/) et icônes : même principe.
+# Remplacement par renommage : un script en cours d'exécution n'est pas perturbé.
+for paire in lanceur.sh:tableau-de-bord.sh activer-reveil.sh:activer-reveil.sh desactiver-reveil.sh:desactiver-reveil.sh; do
+  src=${paire%%:*}; dst=/mnt/us/documents/${paire#*:}
+  if curl -fsSL -m 30 -o "$DIR/doc.tmp" "$RAW/kindle/$src?t=$T" 2>/dev/null \
+     && grep -q "^# Name:" "$DIR/doc.tmp" && sh -n "$DIR/doc.tmp" 2>/dev/null; then
+    if [ "$(md5sum < "$DIR/doc.tmp")" != "$(md5sum < "$dst" 2>/dev/null)" ]; then
+      cp "$DIR/doc.tmp" "$dst.new" && mv "$dst.new" "$dst" && echo "maj : $dst" >> "$LOG"
+    fi
+  fi
+done
+rm -f "$DIR/doc.tmp"
+for ic in icone-tableau.png icone-reveil.png; do
+  if curl -fsSL -m 30 -o "$DIR/ic.tmp" "$RAW/kindle/$ic?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/ic.tmp")" -gt 2000 ]; then
+    if [ "$(md5sum < "$DIR/ic.tmp")" != "$(md5sum < "$DIR/$ic" 2>/dev/null)" ]; then
+      mv "$DIR/ic.tmp" "$DIR/$ic" && echo "maj : $ic" >> "$LOG"
+    fi
+  fi
+done
+rm -f "$DIR/ic.tmp"
+
 # 1) renvoie les changements en attente
 if [ -s "$DIR/pending.txt" ]; then
   mv "$DIR/pending.txt" "$DIR/pending.old"
