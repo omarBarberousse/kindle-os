@@ -46,6 +46,14 @@ def px(v):
     return int(v * S)
 
 
+CACHE = "rows/wx.json"
+
+
+def heure_releve(v):
+    t = datetime.fromisoformat(v)
+    return t if t.tzinfo else t.replace(tzinfo=ZoneInfo("Europe/Paris"))
+
+
 def weather():
     if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
         return json.load(open(sys.argv[1]))
@@ -58,10 +66,28 @@ def weather():
     for attempt in range(6):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "kindle-os/1.0"})
-            return json.load(urllib.request.urlopen(req, timeout=20))
+            wx = json.load(urllib.request.urlopen(req, timeout=20))
+            try:  # garde le relevé pour les fois où le service refuse
+                os.makedirs("rows", exist_ok=True)
+                wx["_t"] = datetime.now(ZoneInfo("Europe/Paris")).isoformat()
+                json.dump(wx, open(CACHE, "w"))
+            except Exception as e:
+                print("cache météo non écrit :", e)
+            return wx
         except Exception as e:
             print("météo indisponible (essai %d):" % (attempt + 1), e)
             time.sleep(8)
+    # repli sur le dernier relevé connu plutôt qu'un écran vide
+    try:
+        vieux = json.load(open(CACHE))
+        t = heure_releve(vieux["_t"])
+        age = (datetime.now(ZoneInfo("Europe/Paris")) - t).total_seconds()
+        if age < 43200:
+            print("météo : repli sur le relevé de", t)
+            return vieux
+        print("relevé en cache trop ancien (%d h)" % (age / 3600))
+    except Exception as e:
+        print("pas de relevé en cache :", e)
     return None
 
 
@@ -266,6 +292,15 @@ if wx:
     icon(k, P + px(44), y + box_h / 2 + px(4), px(52))
     text((P + px(92), y + px(14)), f"{round(cur['temperature_2m'])}°", serif(36, True))
     text((P + px(92), y + px(70)), "Toulouse", sans(13, True), fill=GREY)
+    releve = wx.get("_t")
+    vieux_releve = False
+    if releve:
+        try:
+            vieux_releve = (now - heure_releve(releve)).total_seconds() > 5400
+        except Exception:
+            vieux_releve = False
+    if vieux_releve:
+        lab = "relevé de %s" % heure_releve(releve).strftime("%Hh%M")
     text((P + px(92), y + px(88)), lab, sans(13, True), fill=GREY)
     # trois cases : demi-journée en cours, suivante, puis demain en entier
     cases = []
