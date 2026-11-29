@@ -17,6 +17,10 @@
     {
       "t": "Maj planing",
       "done": false
+    },
+    {
+      "t": "Appeler CM",
+      "done": false
     }
   ],
   "reading": {
@@ -31,5 +35,5 @@
     }
   ],
   "v": 1,
-  "maj": 1795984393
+  "maj": 1795984402
 }
