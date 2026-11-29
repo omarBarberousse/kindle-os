@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Génère dashboard.png (1072x1448) pour le Kindle à partir de data.json + météo Open-Meteo."""
 import glob, json, math, os, sys, urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta, time as dtime
+from collections import Counter
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw, ImageFont
 
@@ -50,7 +51,9 @@ def weather():
         return json.load(open(sys.argv[1]))
     url = ("https://api.open-meteo.com/v1/forecast?latitude=43.6047&longitude=1.4442"
            "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,"
-           "temperature_2m_min,precipitation_probability_max&timezone=Europe%2FParis&forecast_days=3")
+           "temperature_2m_min,precipitation_probability_max"
+           "&hourly=temperature_2m,weather_code,precipitation_probability"
+           "&timezone=Europe%2FParis&forecast_days=3")
     import time
     for attempt in range(6):
         try:
@@ -72,6 +75,53 @@ def kind_of(code):
     if code in (71, 73, 75, 77, 85, 86):
         return "rain", "neige"
     return "rain", "pluie"
+
+
+# ---------- demi-journées ----------
+TZ = ZoneInfo("Europe/Paris")
+MATIN, APRES = (6, 13), (13, 22)
+RANK = {"clear": 0, "partly": 1, "cloudy": 2, "rain": 3}
+
+
+def demi_journees(now):
+    """Demi-journées à venir, dans l'ordre, celle en cours d'abord."""
+    out = []
+    for dj in range(4):
+        jour = now.date() + timedelta(days=dj)
+        for nom, (h0, h1) in (("MATIN", MATIN), ("APRES", APRES)):
+            out.append((nom, jour,
+                        datetime.combine(jour, dtime(h0), tzinfo=TZ),
+                        datetime.combine(jour, dtime(h1), tzinfo=TZ)))
+    # on écarte celles presque finies (moins d'une heure restante)
+    return [w for w in out if w[3] - timedelta(hours=1) > now]
+
+
+def pire(codes):
+    """Code représentatif : le plus sévère tenant au moins deux heures."""
+    cnt = Counter(codes)
+    par_genre = {}
+    for c, n in cnt.items():
+        par_genre[kind_of(c)[0]] = par_genre.get(kind_of(c)[0], 0) + n
+    tenus = [g for g in sorted(par_genre, key=lambda g: -RANK[g]) if par_genre[g] >= 2]
+    g = tenus[0] if tenus else max(par_genre, key=par_genre.get)
+    return max([c for c in cnt if kind_of(c)[0] == g], key=lambda c: cnt[c])
+
+
+def tranche(wx, debut, fin):
+    hh = wx.get("hourly") if wx else None
+    if not hh:
+        return None
+    t, p, c = [], [], []
+    for i, ts in enumerate(hh["time"]):
+        dt = datetime.fromisoformat(ts).replace(tzinfo=TZ)
+        if debut <= dt < fin:
+            t.append(hh["temperature_2m"][i])
+            pp = hh["precipitation_probability"][i]
+            p.append(0 if pp is None else pp)
+            c.append(hh["weather_code"][i])
+    if not t:
+        return None
+    return {"tmax": max(t), "tmin": min(t), "pluie": max(p) if p else 0, "code": pire(c)}
 
 
 now = datetime.now(ZoneInfo("Europe/Paris"))
@@ -211,17 +261,39 @@ if wx:
     text((P + px(92), y + px(14)), f"{round(cur['temperature_2m'])}°", serif(36, True))
     text((P + px(92), y + px(70)), "Toulouse", sans(13, True), fill=GREY)
     text((P + px(92), y + px(88)), lab, sans(13, True), fill=GREY)
+    # trois cases : demi-journée en cours, suivante, puis demain en entier
+    cases = []
+    djs = demi_journees(now)
+    for nom, jour, debut, fin_dj in djs[:2]:
+        agg = tranche(wx, debut, fin_dj)
+        if jour == now.date():
+            lab = "CE MATIN" if nom == "MATIN" else "CET APRÈS-MIDI"
+        elif jour == now.date() + timedelta(days=1):
+            lab = "DEMAIN MATIN" if nom == "MATIN" else "DEMAIN A.-M."
+        else:
+            lab = JOURS_C[jour.weekday()].upper() + (" MATIN" if nom == "MATIN" else " A.-M.")
+        cases.append((lab, agg))
     dl = wx["daily"]
-    for i in range(3):
+    demain = now.date() + timedelta(days=1)
+    jd = next((i for i, t in enumerate(dl["time"]) if datetime.fromisoformat(t).date() == demain), None)
+    if jd is not None:
+        cases.append(("DEMAIN", {"tmax": dl["temperature_2m_max"][jd],
+                                 "tmin": dl["temperature_2m_min"][jd],
+                                 "pluie": dl["precipitation_probability_max"][jd] or 0,
+                                 "code": dl["weather_code"][jd]}))
+    while len(cases) < 3:
+        cases.append(("", None))
+    for i, (lab, agg) in enumerate(cases[:3]):
         x0 = P + first_w + i * rest_w
         d.line([(x0, y), (x0, y + box_h)], fill=INK, width=2)
         cx = x0 + rest_w / 2
-        dd = datetime.fromisoformat(dl["time"][i])
-        name = "Auj." if i == 0 else JOURS_C[dd.weekday()]
-        text((cx, y + px(10)), name.upper(), sans(12, True), fill=GREY, anchor="ma")
-        icon(kind_of(dl["weather_code"][i])[0], cx, y + px(56), px(32))
-        text((cx, y + px(80)), f"{round(dl['temperature_2m_max'][i])}° / {round(dl['temperature_2m_min'][i])}°", sans(15), anchor="ma")
-        text((cx, y + px(99)), f"pluie {dl['precipitation_probability_max'][i] or 0} %", sans(11, True), fill=GREY, anchor="ma")
+        text((cx, y + px(10)), lab, sans(11, True), fill=GREY, anchor="ma")
+        if agg:
+            icon(kind_of(agg["code"])[0], cx, y + px(56), px(32))
+            text((cx, y + px(80)), f"{round(agg['tmax'])}° / {round(agg['tmin'])}°", sans(15), anchor="ma")
+            text((cx, y + px(99)), f"pluie {agg['pluie']} %", sans(11, True), fill=GREY, anchor="ma")
+        else:
+            text((cx, y + box_h / 2), "—", sans(15), fill=GREY, anchor="mm")
 else:
     text((W // 2, y + box_h / 2), "Météo indisponible", sans(15, True), fill=GREY, anchor="mm")
 y += box_h + px(30)
