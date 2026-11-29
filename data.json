@@ -13,7 +13,12 @@
       "done": false
     }
   ],
-  "todos": [],
+  "todos": [
+    {
+      "t": "Maj planing",
+      "done": false
+    }
+  ],
   "reading": {
     "title": "Profit First",
     "page": 140,
@@ -26,5 +31,5 @@
     }
   ],
   "v": 1,
-  "maj": 1795984381
+  "maj": 1795984393
 }
