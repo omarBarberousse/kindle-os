@@ -376,14 +376,32 @@ y = section("prio", "PRIORITÉS DE LA SEMAINE", norm(data.get("priorities", []))
 y = section("todo", "À FAIRE AUJOURD'HUI", norm(data.get("todos", []))[:8], y, "Rien de prévu", rowh=54)
 
 # ---------- lecture ----------
-rd = data.get("reading") or {}
+# Avancement par défaut ; une clé "page" / "pages" dans data.json le remplace.
+LECTURE_DEFAUT = {"Profit First": {"page": 124, "pages": 219}}
+rd = dict(data.get("reading") or {})
+if rd.get("title") and not rd.get("pages"):
+    rd.update(LECTURE_DEFAUT.get(rd["title"], {}))
 if rd.get("title"):
-    rh = px(60)
+    pct = None
+    if rd.get("pages"):
+        pct = round(100 * min(int(rd.get("page", 0)), int(rd["pages"])) / int(rd["pages"]))
+    elif rd.get("progress") is not None:
+        pct = int(rd["progress"])
+    rh = px(80) if pct is not None else px(60)
     d.rectangle([P, y, W - P, y + rh], outline=INK, width=4)
-    text((P + px(14), y + rh / 2), "LECTURE", sans(13), anchor="lm")
-    text((P + px(116), y + rh / 2), rd["title"], serif(20, True), anchor="lm")
-    if rd.get("progress") is not None:
-        text((W - P - px(14), y + rh / 2), f"{rd['progress']} %", sans(14), anchor="rm")
+    ly = y + px(26) if pct is not None else y + rh / 2
+    text((P + px(14), ly), "LECTURE", sans(13), anchor="lm")
+    text((P + px(116), ly), rd["title"], serif(20, True), anchor="lm")
+    if pct is not None:
+        text((W - P - px(14), ly), f"{pct} %", sans(15), anchor="rm")
+        bx0, bx1 = P + px(116), W - P - px(150)
+        by = y + px(52)
+        d.rectangle([bx0, by, bx1, by + px(12)], outline=INK, width=2)
+        if pct > 0:
+            d.rectangle([bx0 + 2, by + 2, bx0 + 2 + int((bx1 - bx0 - 4) * pct / 100), by + px(12) - 2], fill=INK)
+        if rd.get("pages"):
+            text((W - P - px(14), by + px(6)), f"p. {rd.get('page', 0)} / {rd['pages']}",
+                 sans(11, True), fill=GREY, anchor="rm")
 
 text((W // 2, TAB_Y - px(12)), f"Mis à jour {JOURS_C[now.weekday()].lower()} {now.day}/{now.month:02d} à {now:%H:%M}", sans(12, True), fill=GREY, anchor="ms")
 tabbar(d, 0)
