@@ -1,5 +1,10 @@
 {
-  "priorities": [],
+  "priorities": [
+    {
+      "t": "Facturation client",
+      "done": false
+    }
+  ],
   "todos": [
     {
       "t": "Préparer repas",
@@ -30,5 +35,5 @@
     }
   ],
   "v": 1,
-  "maj": 1795982545
+  "maj": 1795984292
 }
