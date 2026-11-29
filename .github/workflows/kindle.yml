@@ -1,7 +1,9 @@
 name: kindle
 on:
   schedule:
+    # deux créneaux : GitHub saute parfois une exécution planifiée
     - cron: "30 4 * * *"
+    - cron: "15 5 * * *"
   workflow_dispatch:
   repository_dispatch:
     types: [toggle]
@@ -11,9 +13,9 @@ on:
       - generate.py
 permissions:
   contents: write
-concurrency:
-  group: kindle
-  cancel-in-progress: false
+# Plus de groupe de concurrence : il annulait les exécutions en attente,
+# et avec elles les cases cochées qu'elles transportaient. Chaque exécution
+# va désormais au bout, et l'étape de publication gère les collisions.
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,16 +27,26 @@ jobs:
       - run: pip install pillow
       - run: sudo apt-get update && sudo apt-get install -y fonts-inter
       - run: curl -sSL "https://github.com/google/fonts/raw/main/ofl/gelasio/Gelasio%5Bwght%5D.ttf" -o Gelasio.ttf
-      - name: Appliquer la bascule
-        if: github.event_name == 'repository_dispatch'
+      - name: Appliquer, générer, publier
         env:
           KIND: ${{ github.event.client_payload.kind }}
           IDX: ${{ github.event.client_payload.i }}
           DONE: ${{ github.event.client_payload.done }}
-        run: python apply_toggle.py
-      - run: python generate.py
-      - run: |
+        run: |
           git config user.name "kindle-os-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add -A dashboard.png layout.txt rows data.json
-          git diff --cached --quiet || (git commit -m "Mise à jour de l'écran" && git pull --rebase && git push)
+          for essai in 1 2 3 4 5 6; do
+            if [ "$GITHUB_EVENT_NAME" = "repository_dispatch" ]; then python apply_toggle.py; fi
+            python generate.py
+            git add -A dashboard.png layout.txt rows data.json
+            if git diff --cached --quiet; then echo "rien à publier"; exit 0; fi
+            git commit -qm "Mise à jour de l'écran"
+            if git push -q; then echo "publié (essai $essai)"; exit 0; fi
+            # Une autre exécution a publié entre-temps : on repart de sa version,
+            # on réapplique notre case et on régénère, au lieu d'échouer.
+            echo "dépôt modifié entre-temps, nouvel essai"
+            sleep $((essai * 4))
+            git fetch -q --depth 1 origin main
+            git reset -q --hard origin/main
+          done
+          exit 1
