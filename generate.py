@@ -121,7 +121,13 @@ def tranche(wx, debut, fin):
             c.append(hh["weather_code"][i])
     if not t:
         return None
-    return {"tmax": max(t), "tmin": min(t), "pluie": max(p) if p else 0, "code": pire(c)}
+    pl = max(p) if p else 0
+    code = pire(c)
+    # pas d'icône de pluie sous 30 % de probabilité : on retient le ciel dominant
+    if kind_of(code)[0] == "rain" and pl < 30:
+        autres = [x for x in c if kind_of(x)[0] != "rain"]
+        code = pire(autres) if autres else 3
+    return {"tmax": max(t), "tmin": min(t), "pluie": pl, "code": code}
 
 
 now = datetime.now(ZoneInfo("Europe/Paris"))
@@ -273,14 +279,22 @@ if wx:
         else:
             lab = JOURS_C[jour.weekday()].upper() + (" MATIN" if nom == "MATIN" else " A.-M.")
         cases.append((lab, agg))
-    dl = wx["daily"]
+    # demain : même méthode horaire que les deux autres cases
     demain = now.date() + timedelta(days=1)
-    jd = next((i for i, t in enumerate(dl["time"]) if datetime.fromisoformat(t).date() == demain), None)
-    if jd is not None:
-        cases.append(("DEMAIN", {"tmax": dl["temperature_2m_max"][jd],
-                                 "tmin": dl["temperature_2m_min"][jd],
-                                 "pluie": dl["precipitation_probability_max"][jd] or 0,
-                                 "code": dl["weather_code"][jd]}))
+    agg_d = tranche(wx, datetime.combine(demain, dtime(6), tzinfo=TZ),
+                    datetime.combine(demain, dtime(22), tzinfo=TZ))
+    if agg_d is None:
+        dl = wx["daily"]
+        jd = next((i for i, t in enumerate(dl["time"]) if datetime.fromisoformat(t).date() == demain), None)
+        if jd is not None:
+            pl_d = dl["precipitation_probability_max"][jd] or 0
+            cd = dl["weather_code"][jd]
+            if kind_of(cd)[0] == "rain" and pl_d < 30:
+                cd = 3
+            agg_d = {"tmax": dl["temperature_2m_max"][jd], "tmin": dl["temperature_2m_min"][jd],
+                     "pluie": pl_d, "code": cd}
+    if agg_d:
+        cases.append(("DEMAIN", agg_d))
     while len(cases) < 3:
         cases.append(("", None))
     for i, (lab, agg) in enumerate(cases[:3]):
