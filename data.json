@@ -3,7 +3,7 @@
   "todos": [
     {
       "t": "Préparer repas",
-      "done": true
+      "done": false
     },
     {
       "t": "Gérer Vinted",
@@ -15,7 +15,7 @@
     },
     {
       "t": "Planning de demain",
-      "done": true
+      "done": false
     }
   ],
   "reading": {
