@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sakura Pomodoro</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, for a child: soft, joyful, pink
+   IDEA a cherry branch drawn on a pink moon, like a Japanese fan or a Korean paper card
+   PICTURE the timer itself: a ring around a moon where blossoms open one by one as focus advances
+   COLOUR blossom pink ground, plum ink, hot pink focus, mint for pauses, gold for stamps
+   TYPE Jua (rounded Korean display) + M PLUS Rounded 1c
+   LAYOUT laptop: timer left large, side card with task, stamps and settings; phone: title, timer, controls, card */
+:root{color-scheme:light dark;--bg:light-dark(#ffe6ee,#2a1220);--card:light-dark(#fff7fa,#3a1a2c);--ink:light-dark(#4a1f33,#ffe6ee);--soft:light-dark(#8a5470,#d9a9bf);--pink:light-dark(#ff4f86,#ff7aa5);--pink2:light-dark(#ffb3c9,#7a2f52);--moon:light-dark(#fff3f6,#4a2038);--mint:light-dark(#2aa58a,#5fd3b5);--gold:light-dark(#e0a100,#ffcf4a);--branch:light-dark(#6b3a2e,#c9937c);--line:light-dark(#f4c3d3,#5a2a44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding-block:clamp(16px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1{font:400 clamp(32px,5vw,48px)/1.05 Jua,sans-serif;letter-spacing:-.01em;margin:0}
+.sub{color:var(--soft);margin:4px 0 0;font-size:15px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:20px}
+.modes{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;flex-wrap:wrap}
+.modes button{border:0;background:none;color:var(--ink);font:700 15px "M PLUS Rounded 1c",sans-serif;padding:10px 16px;border-radius:999px;cursor:pointer;min-height:44px}
+.modes button[aria-pressed=true]{background:var(--pink);color:#fff}
+.modes button.brk[aria-pressed=true]{background:var(--mint)}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.stage{display:flex;flex-direction:column;align-items:center;gap:18px}
+.fig{position:relative;width:min(100%,460px);aspect-ratio:1}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.read{position:absolute;left:0;right:0;bottom:14%;text-align:center;pointer-events:none}
+.time{font:400 clamp(56px,13vw,96px)/1 Jua,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 12px var(--moon),0 0 4px var(--moon)}
+.label{font-weight:800;font-size:16px;color:var(--pink)}
+body.brk .label{color:var(--mint)}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{border:2px solid var(--pink);background:var(--card);color:var(--pink);font:700 16px "M PLUS Rounded 1c",sans-serif;min-height:48px;padding:0 20px;border-radius:999px;cursor:pointer}
+.btn:hover{background:var(--pink2)}
+.btn:focus-visible,.modes button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn.main{background:var(--pink);color:#fff;font:400 22px Jua,sans-serif;padding:0 36px;min-width:170px}
+body.brk .btn{border-color:var(--mint);color:var(--mint)}
+body.brk .btn.main{background:var(--mint);color:#fff}
+.cheer{min-height:1.5em;font:400 20px Jua,sans-serif;color:var(--pink);text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:20px}
+.card h2{font:400 22px/1.1 Jua,sans-serif;margin:0 0 8px}
+.card label{display:block;font-weight:700;font-size:14px;color:var(--soft);margin-bottom:6px}
+input[type=text]{width:100%;font:16px "M PLUS Rounded 1c",sans-serif;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.stamps{display:flex;flex-wrap:wrap;gap:8px;min-height:52px}
+.stamp{width:48px;height:48px;border-radius:50%;border:3px solid var(--pink);color:var(--pink);display:grid;place-items:center;font:400 20px Jua,sans-serif;transform:rotate(-8deg);background:color-mix(in srgb,var(--pink) 8%,transparent)}
+.stamp:nth-child(even){transform:rotate(6deg)}
+.stamp.empty{border-style:dashed;border-color:var(--line);color:var(--line);background:none}
+.note{font-size:14px;color:var(--soft);margin:6px 0 0}
+.sets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sets div{display:flex;flex-direction:column}
+.step{display:flex;align-items:center;justify-content:space-between;border:2px solid var(--line);border-radius:14px;background:var(--bg)}
+.step button{border:0;background:none;color:var(--pink);font:800 20px sans-serif;width:36px;height:44px;cursor:pointer}
+.step span{font:400 18px Jua,sans-serif;white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.toggle{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.toggle input{width:20px;height:20px;accent-color:var(--pink)}
+.petal{transform-box:fill-box;transform-origin:center}
+@keyframes fall{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(-60px,460px) rotate(300deg)}}
+body.run .falling use{animation:fall linear infinite}
+.falling{opacity:0;transition:opacity .6s}
+body.run.focus .falling{opacity:.8}
+@media(prefers-reduced-motion:reduce){body.run .falling use{animation:none}.falling{display:none}}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.head{align-items:start}}
+@media(max-width:420px){.modes button{padding:10px 12px;font-size:14px}.sets{gap:6px}.step button{width:28px}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>Sakura Pomodoro</h1>
+      <p class="sub">집중 · 集中 · on se concentre, puis on se repose</p>
+    </div>
+    <div class="modes" role="group" aria-label="Mode">
+      <button id="m-focus" data-m="focus" aria-pressed="true">Travail</button>
+      <button id="m-short" data-m="short" class="brk" aria-pressed="false">Petite pause</button>
+      <button id="m-long" data-m="long" class="brk" aria-pressed="false">Grande pause</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="stage">
+      <div class="fig">
+        <svg id="pic" viewBox="0 0 400 400" aria-hidden="true">
+          <defs>
+            <g id="flower">
+              <g fill="var(--pink2)" stroke="var(--pink)" stroke-width="1.2">
+                <path id="pt" d="M0 0 C-7 -6 -7 -15 -2 -18 L0 -15 L2 -18 C7 -15 7 -6 0 0Z"/>
+                <use href="#pt" transform="rotate(72)"/><use href="#pt" transform="rotate(144)"/>
+                <use href="#pt" transform="rotate(216)"/><use href="#pt" transform="rotate(288)"/>
+              </g>
+              <circle r="3.2" fill="var(--gold)"/>
+            </g>
+            <path id="fp" d="M0 0 C-5 -4 -5 -11 -1.5 -13 L0 -11 L1.5 -13 C5 -11 5 -4 0 0Z" fill="var(--pink2)" stroke="var(--pink)" stroke-width="1"/>
+            <clipPath id="moonclip"><circle cx="200" cy="200" r="168"/></clipPath>
+          </defs>
+          <circle cx="200" cy="200" r="190" fill="none" stroke="var(--line)" stroke-width="14"/>
+          <circle id="ring" cx="200" cy="200" r="190" fill="none" stroke="var(--pink)" stroke-width="14" stroke-linecap="round" transform="rotate(-90 200 200)"/>
+          <circle cx="200" cy="200" r="168" fill="var(--moon)"/>
+          <g clip-path="url(#moonclip)">
+            <path d="M0 330 Q120 330 200 400 L0 400Z" fill="var(--pink2)" opacity=".5"/>
+            <path d="M400 350 Q300 340 230 400 L400 400Z" fill="var(--pink2)" opacity=".35"/>
+            <g class="falling" id="fall"></g>
+          </g>
+          <g stroke="var(--branch)" fill="none" stroke-linecap="round">
+            <path d="M8 120 C80 110 140 70 210 78 S330 60 392 30" stroke-width="9"/>
+            <path d="M120 96 C140 130 150 150 178 160" stroke-width="5"/>
+            <path d="M250 72 C270 100 300 108 330 112" stroke-width="5"/>
+            <path d="M190 80 C200 50 220 40 238 34" stroke-width="4"/>
+          </g>
+          <g id="blooms"></g>
+        </svg>
+        <div class="read">
+          <div class="time" id="time">25:00</div>
+          <div class="label" id="label">집중 · 集中 · Travail</div>
+        </div>
+      </div>
+      <div class="ctrl">
+        <button class="btn main" id="go">Commencer</button>
+        <button class="btn" id="reset">Recommencer</button>
+        <button class="btn" id="skip">Passer</button>
+      </div>
+      <div class="cheer" id="cheer" aria-live="polite">Les fleurs s'ouvrent pendant que tu travailles.</div>
+    </div>
+
+    <div class="card">
+      <div>
+        <label for="task">Sur quoi je travaille ?</label>
+        <input type="text" id="task" placeholder="Ex. : devoirs de maths, lire 20 pages">
+      </div>
+      <div>
+        <h2>Mes tampons du jour</h2>
+        <div class="stamps" id="stamps"></div>
+        <p class="note" id="snote"></p>
+      </div>
+      <div>
+        <h2>Durées (minutes)</h2>
+        <div class="sets">
+          <div><label>Travail</label><div class="step"><button data-k="focus" data-d="-1" aria-label="Moins">−</button><span id="v-focus">25</span><button data-k="focus" data-d="1" aria-label="Plus">+</button></div></div>
+          <div><label>Petite pause</label><div class="step"><button data-k="short" data-d="-1" aria-label="Moins">−</button><span id="v-short">5</span><button data-k="short" data-d="1" aria-label="Plus">+</button></div></div>
+          <div><label>Grande pause</label><div class="step"><button data-k="long" data-d="-1" aria-label="Moins">−</button><span id="v-long">15</span><button data-k="long" data-d="1" aria-label="Plus">+</button></div></div>
+        </div>
+      </div>
+      <div class="row">
+        <label class="toggle"><input type="checkbox" id="sound" checked> Petite mélodie à la fin</label>
+        <label class="toggle"><input type="checkbox" id="auto"> Enchaîner tout seul</label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('sakura-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('sakura-'+k,JSON.stringify(v))}catch(e){}}};
+const today=new Date().toISOString().slice(0,10);
+const S={mins:store.get('mins',{focus:25,short:5,long:15}),mode:'focus',left:0,end:0,running:false,done:0};
+const saved=store.get('day',{d:'',n:0});S.done=saved.d===today?saved.n:0;
+S.left=S.mins.focus*60;
+const LABEL={focus:'집중 · 集中 · Travail',short:'휴식 · 休憩 · Petite pause',long:'휴식 · 休憩 · Grande pause'};
+const CHEERS=['화이팅 ! Fighting !','がんばって ! Courage !','잘했어 ! Bravo !','よくできました ! Super travail !','대박 ! Incroyable !','すごい ! Trop forte !'];
+const STAMP=['花','꽃','桜','별','星','봄','夢','빛'];
+
+/* blossoms along the branch */
+const B=[[30,118],[62,112],[96,100],[130,112],[160,150],[178,160],[150,86],[184,80],[204,56],[236,34],[222,78],[256,72],[282,100],[312,110],[300,62],[340,52],[370,40],[392,30]];
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+$('blooms').innerHTML=B.map(([x,y],i)=>`<g transform="translate(${x} ${y}) rotate(${Math.round(rnd()*70)})"><circle class="bud" r="4.5" fill="var(--pink)"/><use class="petal" href="#flower" data-i="${i}" transform="scale(0)"/></g>`).join('');
+const flowers=[...document.querySelectorAll('#blooms use')];
+$('fall').innerHTML=Array.from({length:10},()=>{const x=40+rnd()*340,s=.7+rnd()*.6,d=(7+rnd()*7).toFixed(1),dl=(-rnd()*12).toFixed(1);return `<g transform="translate(${x.toFixed(0)} -20) scale(${s.toFixed(2)})"><use href="#fp" style="animation-duration:${d}s;animation-delay:${dl}s"/></g>`}).join('');
+
+const ring=$('ring'),C=2*Math.PI*190;ring.style.strokeDasharray=C;
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const total=()=>S.mins[S.mode]*60;
+
+function paint(){
+  const p=1-S.left/total();
+  $('time').textContent=fmt(S.left);
+  ring.style.strokeDashoffset=C*(1-p);
+  ring.style.stroke=S.mode==='focus'?'var(--pink)':'var(--mint)';
+  const open=S.mode==='focus'?p*B.length:B.length;
+  flowers.forEach((f,i)=>{const k=Math.max(0,Math.min(1,open-i));f.setAttribute('transform','scale('+(k*.9+(k>0?.1:0)).toFixed(2)+')')});
+  document.body.classList.toggle('brk',S.mode!=='focus');
+  document.body.classList.toggle('focus',S.mode==='focus');
+  document.body.classList.toggle('run',S.running);
+  $('go').textContent=S.running?'Pause':(S.left<total()?'Reprendre':'Commencer');
+  $('label').textContent=LABEL[S.mode];
+  document.title=(S.running?fmt(S.left)+' · ':'')+'Sakura Pomodoro';
+}
+function stamps(){
+  const n=S.done,shown=Math.max(4,n+ (n%4?4-n%4:0));
+  $('stamps').innerHTML=Array.from({length:shown},(_,i)=>i<n?`<span class="stamp" title="Séance ${i+1}">${STAMP[i%STAMP.length]}</span>`:'<span class="stamp empty">·</span>').join('');
+  $('snote').textContent=n===0?'Termine une séance de travail pour gagner ton premier tampon.':n+(n>1?' séances terminées':' séance terminée')+' aujourd’hui. Toutes les 4, une grande pause !';
+}
+function setMode(m,keep){
+  S.mode=m;S.running=false;S.left=total();
+  document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  if(!keep)$('cheer').textContent=m==='focus'?'Les fleurs s’ouvrent pendant que tu travailles.':'Respire, bois un peu d’eau, étire-toi.';
+  paint();
+}
+let ac;
+function chime(){
+  if(!$('sound').checked)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    [659,784,880,1047,1319].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.18;
+      o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.9);
+      o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1)});
+  }catch(e){}
+}
+function finish(){
+  S.running=false;chime();
+  if(S.mode==='focus'){
+    S.done++;store.set('day',{d:today,n:S.done});stamps();
+    $('cheer').textContent=CHEERS[(S.done-1)%CHEERS.length];
+    setMode(S.done%4===0?'long':'short',true);
+  }else{
+    setMode('focus',true);$('cheer').textContent='C’est reparti ! 다시 시작 · もう一回';
+  }
+  if($('auto').checked)toggle();
+}
+function toggle(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  if(S.running){S.running=false;S.left=Math.max(0,Math.round((S.end-Date.now())/1000))}
+  else{S.running=true;S.end=Date.now()+S.left*1000}
+  paint();
+}
+setInterval(()=>{if(!S.running)return;const l=Math.max(0,Math.round((S.end-Date.now())/1000));if(l!==S.left){S.left=l;paint()}if(l<=0)finish()},250);
+
+$('go').onclick=toggle;
+$('reset').onclick=()=>setMode(S.mode);
+$('skip').onclick=()=>{S.left=0;S.running=false;finish()};
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+document.querySelectorAll('.step button').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.k,max=k==='focus'?90:45;
+  S.mins[k]=Math.max(1,Math.min(max,S.mins[k]+ +b.dataset.d));$('v-'+k).textContent=S.mins[k];store.set('mins',S.mins);
+  if(k===S.mode&&!S.running&&S.left!==S.left+1)setMode(S.mode,true);
+});
+const t=$('task');t.value=store.get('task','');t.oninput=()=>store.set('task',t.value);
+['focus','short','long'].forEach(k=>$('v-'+k).textContent=S.mins[k]);
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}});
+S.left=total();stamps();paint();
+}
+</script>
+</body>
+</html>

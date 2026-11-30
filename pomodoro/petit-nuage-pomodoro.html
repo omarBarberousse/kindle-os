@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Petit Nuage Pomodoro</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, for a child: fluffy, sweet, sky blue and pink
+   IDEA a pastel sky in a round window: a little cloud friend floats up toward the moon while you work
+   PICTURE the timer: ring around a sky where the cloud rises and stars light up one by one; at pause it naps
+   COLOUR baby blue ground, white clouds, navy ink, candy pink cheeks and accents, butter yellow stars
+   TYPE Jua (rounded Korean display) + M PLUS Rounded 1c
+   LAYOUT laptop: timer left large, side card; phone: title, timer, controls, card */
+:root{color-scheme:light dark;--bg:light-dark(#dff1ff,#14203a);--card:light-dark(#ffffff,#1f2d4d);--ink:light-dark(#27407a,#e6f3ff);--soft:light-dark(#5f79ad,#a9c3ea);--blue:light-dark(#4aa8f0,#7cc4ff);--blue2:light-dark(#bfe3ff,#2c4a7a);--sky1:light-dark(#9fd6ff,#24406e);--sky2:light-dark(#e9f6ff,#3a5a8f);--pink:light-dark(#ff7fb0,#ff9cc3);--pink2:light-dark(#ffd3e4,#6a3557);--star:light-dark(#ffd23f,#ffe17a);--cloud:#ffffff;--line:light-dark(#c4e2fb,#33476f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding-block:clamp(16px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1{font:400 clamp(32px,5vw,48px)/1.05 Jua,sans-serif;margin:0}
+.sub{color:var(--soft);margin:4px 0 0;font-size:15px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:20px}
+.modes{display:flex;gap:6px;background:var(--card);border:2px solid var(--line);border-radius:999px;padding:4px;flex-wrap:wrap}
+.modes button{border:0;background:none;color:var(--ink);font:700 15px "M PLUS Rounded 1c",sans-serif;padding:10px 16px;border-radius:999px;cursor:pointer;min-height:44px}
+.modes button[aria-pressed=true]{background:var(--blue);color:#fff}
+.modes button.brk[aria-pressed=true]{background:var(--pink);color:#fff}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.stage{display:flex;flex-direction:column;align-items:center;gap:18px}
+.fig{position:relative;width:min(100%,460px);aspect-ratio:1}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.read{position:absolute;left:0;right:0;bottom:12%;text-align:center;pointer-events:none}
+.time{font:400 clamp(56px,13vw,96px)/1 Jua,sans-serif;font-variant-numeric:tabular-nums;color:#27407a;text-shadow:0 0 10px #fff,0 0 4px #fff}
+.label{font-weight:800;font-size:16px;color:#27407a}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{border:2px solid var(--blue);background:var(--card);color:var(--blue);font:700 16px "M PLUS Rounded 1c",sans-serif;min-height:48px;padding:0 20px;border-radius:999px;cursor:pointer}
+.btn:hover{background:var(--blue2)}
+.btn:focus-visible,.modes button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.btn.main{background:var(--blue);color:#fff;font:400 22px Jua,sans-serif;padding:0 36px;min-width:170px;box-shadow:0 5px 0 color-mix(in srgb,var(--blue) 60%,#000)}
+body.brk .btn{border-color:var(--pink);color:var(--pink)}
+body.brk .btn.main{background:var(--pink);color:#fff;box-shadow:0 5px 0 color-mix(in srgb,var(--pink) 60%,#000)}
+.cheer{min-height:1.5em;font:400 20px Jua,sans-serif;color:var(--blue);text-align:center}
+body.brk .cheer{color:var(--pink)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:28px;padding:20px;display:flex;flex-direction:column;gap:20px}
+.card h2{font:400 22px/1.1 Jua,sans-serif;margin:0 0 8px}
+.card label{display:block;font-weight:700;font-size:14px;color:var(--soft);margin-bottom:6px}
+input[type=text]{width:100%;font:16px "M PLUS Rounded 1c",sans-serif;padding:12px 14px;border-radius:16px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.stamps{display:flex;flex-wrap:wrap;gap:8px;min-height:52px}
+.stamp{width:56px;height:44px}
+.note{font-size:14px;color:var(--soft);margin:6px 0 0}
+.sets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sets div{display:flex;flex-direction:column}
+.step{display:flex;align-items:center;justify-content:space-between;border:2px solid var(--line);border-radius:16px;background:var(--bg)}
+.step button{border:0;background:none;color:var(--blue);font:800 20px sans-serif;width:36px;height:44px;cursor:pointer}
+.step span{font:400 18px Jua,sans-serif;white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.toggle{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.toggle input{width:20px;height:20px;accent-color:var(--blue)}
+#pal{transition:transform 1s ease}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-420px)}}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.4}}
+#body{animation:bob 3s ease-in-out infinite}
+.drift{animation:drift 60s linear infinite}
+body:not(.run) .drift{animation-play-state:paused}
+.on{animation:tw 2.4s ease-in-out infinite}
+.zz{opacity:0;transition:opacity .4s}
+body.brk .zz{opacity:1}
+body.brk .awake{opacity:0}
+.sleep{opacity:0}
+body.brk .sleep{opacity:1}
+@media(prefers-reduced-motion:reduce){#body,.drift,.on{animation:none}#pal{transition:none}}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.modes button{padding:10px 12px;font-size:14px}.sets{gap:6px}.step button{width:28px}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>Petit Nuage Pomodoro</h1>
+      <p class="sub">구름 · 雲 · un petit nuage monte vers la lune pendant que tu travailles</p>
+    </div>
+    <div class="modes" role="group" aria-label="Mode">
+      <button data-m="focus" aria-pressed="true">Travail</button>
+      <button data-m="short" class="brk" aria-pressed="false">Petite pause</button>
+      <button data-m="long" class="brk" aria-pressed="false">Grande pause</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="stage">
+      <div class="fig">
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky1)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient>
+            <clipPath id="win"><circle cx="200" cy="200" r="168"/></clipPath>
+            <path id="puff" d="M-40 10 a18 18 0 0 1 8-30 a24 24 0 0 1 40-10 a20 20 0 0 1 34 14 a16 16 0 0 1-4 26z" fill="#fff"/>
+            <path id="st" d="M0-9 L2.6-2.8 L9.4-2.8 L4-1 L6 7.5 L0 3 L-6 7.5 L-4-1 L-9.4-2.8 L-2.6-2.8Z" stroke-linejoin="round"/>
+          </defs>
+          <circle cx="200" cy="200" r="190" fill="none" stroke="var(--line)" stroke-width="14"/>
+          <circle id="ring" cx="200" cy="200" r="190" fill="none" stroke="var(--blue)" stroke-width="14" stroke-linecap="round" transform="rotate(-90 200 200)"/>
+          <g clip-path="url(#win)">
+            <rect width="400" height="400" fill="url(#sky)"/>
+            <circle cx="318" cy="92" r="26" fill="#fff6cf"/><circle cx="330" cy="84" r="22" fill="url(#sky)" opacity=".0"/>
+            <g id="stars"></g>
+            <g class="drift" opacity=".7"><g id="far"></g></g>
+            <path d="M0 330 q40-30 80-6 q40-34 90 0 q50-30 100 4 q50-28 130 6 V400 H0Z" fill="#fff" opacity=".85"/>
+            <path d="M0 360 q60-28 120 0 q60-30 120 4 q60-26 160-6 V400 H0Z" fill="#fff"/>
+          </g>
+          <g id="pal">
+            <g id="body">
+              <ellipse cx="0" cy="44" rx="34" ry="5" fill="#27407a" opacity=".08"/>
+              <path d="M-44 14 a20 20 0 0 1 2-34 a28 28 0 0 1 48-18 a24 24 0 0 1 38 22 a18 18 0 0 1-2 30z" fill="#fff" stroke="#b9dcf7" stroke-width="2"/>
+              <g class="awake" fill="#27407a"><ellipse cx="-12" cy="-2" rx="3.2" ry="4.2"/><ellipse cx="14" cy="-2" rx="3.2" ry="4.2"/></g>
+              <g class="sleep" stroke="#27407a" stroke-width="2.4" fill="none" stroke-linecap="round"><path d="M-16 -2 q4 4 8 0"/><path d="M10 -2 q4 4 8 0"/></g>
+              <path d="M-2 6 q3 3 6 0" stroke="#27407a" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <ellipse cx="-22" cy="6" rx="6" ry="3.6" fill="var(--pink)" opacity=".7"/><ellipse cx="24" cy="6" rx="6" ry="3.6" fill="var(--pink)" opacity=".7"/>
+              <g class="zz" fill="#5f79ad" font-family="Jua,sans-serif"><text x="30" y="-30" font-size="16">z</text><text x="42" y="-44" font-size="20">z</text></g>
+            </g>
+          </g>
+        </svg>
+        <div class="read">
+          <div class="time" id="time">25:00</div>
+          <div class="label" id="label">집중 · 集中 · Travail</div>
+        </div>
+      </div>
+      <div class="ctrl">
+        <button class="btn main" id="go">Commencer</button>
+        <button class="btn" id="reset">Recommencer</button>
+        <button class="btn" id="skip">Passer</button>
+      </div>
+      <div class="cheer" id="cheer" aria-live="polite">Petit Nuage monte et allume les étoiles pendant que tu travailles.</div>
+    </div>
+
+    <div class="card">
+      <div>
+        <label for="task">Sur quoi je travaille ?</label>
+        <input type="text" id="task" placeholder="Ex. : devoirs de maths, lire 20 pages">
+      </div>
+      <div>
+        <h2>Mes nuages du jour</h2>
+        <div class="stamps" id="stamps"></div>
+        <p class="note" id="snote"></p>
+      </div>
+      <div>
+        <h2>Durées (minutes)</h2>
+        <div class="sets">
+          <div><label>Travail</label><div class="step"><button data-k="focus" data-d="-1" aria-label="Moins">−</button><span id="v-focus">25</span><button data-k="focus" data-d="1" aria-label="Plus">+</button></div></div>
+          <div><label>Petite pause</label><div class="step"><button data-k="short" data-d="-1" aria-label="Moins">−</button><span id="v-short">5</span><button data-k="short" data-d="1" aria-label="Plus">+</button></div></div>
+          <div><label>Grande pause</label><div class="step"><button data-k="long" data-d="-1" aria-label="Moins">−</button><span id="v-long">15</span><button data-k="long" data-d="1" aria-label="Plus">+</button></div></div>
+        </div>
+      </div>
+      <div class="row">
+        <label class="toggle"><input type="checkbox" id="sound" checked> Petite mélodie à la fin</label>
+        <label class="toggle"><input type="checkbox" id="auto"> Enchaîner tout seul</label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('nuage-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('nuage-'+k,JSON.stringify(v))}catch(e){}}};
+const today=new Date().toISOString().slice(0,10);
+const S={mins:store.get('mins',{focus:25,short:5,long:15}),mode:'focus',left:0,end:0,running:false,done:0};
+const saved=store.get('day',{d:'',n:0});S.done=saved.d===today?saved.n:0;
+const LABEL={focus:'집중 · 集中 · Travail',short:'휴식 · 休憩 · Petite sieste',long:'휴식 · 休憩 · Grande sieste'};
+const CHEERS=['화이팅 ! Fighting !','がんばって ! Courage !','잘했어 ! Bravo !','よくできました ! Super travail !','대박 ! Incroyable !','すごい ! Trop forte !'];
+
+/* stars along the cloud's path */
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const STARS=Array.from({length:16},(_,i)=>{const a=Math.PI*(1.05-i/15*.75);return[200+150*Math.cos(a)*.95+(rnd()-.5)*40,280-150*Math.sin(a)*1.25+(rnd()-.5)*30,.8+rnd()*.7]});
+$('stars').innerHTML=STARS.map(([x,y,s],i)=>`<use href="#st" transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${s.toFixed(2)})" fill="#fff" opacity=".45" style="animation-delay:${(-rnd()*2.4).toFixed(1)}s"/>`).join('');
+const stars=[...document.querySelectorAll('#stars use')];
+$('far').innerHTML=[0,420].map(o=>[[60,150,.6],[220,200,.8],[360,120,.5]].map(([x,y,s])=>`<use href="#puff" transform="translate(${x+o} ${y}) scale(${s})"/>`).join('')).join('');
+
+const ring=$('ring'),C=2*Math.PI*190;ring.style.strokeDasharray=C;
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const total=()=>S.mins[S.mode]*60;
+S.left=total();
+
+function paint(){
+  const p=1-S.left/total(),f=S.mode==='focus';
+  $('time').textContent=fmt(S.left);
+  ring.style.strokeDashoffset=C*(1-p);
+  ring.style.stroke=f?'var(--blue)':'var(--pink)';
+  /* cloud rises from bottom-left to near the moon */
+  const x=f?90+p*170:200,y=f?250-p*140:265;
+  $('pal').setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+  const lit=f?p*stars.length:stars.length;
+  stars.forEach((s,i)=>{const on=i<lit;s.setAttribute('fill',on?'var(--star)':'#fff');s.setAttribute('opacity',on?1:.45);s.classList.toggle('on',on)});
+  document.body.classList.toggle('brk',!f);
+  document.body.classList.toggle('run',S.running);
+  $('go').textContent=S.running?'Pause':(S.left<total()?'Reprendre':'Commencer');
+  $('label').textContent=LABEL[S.mode];
+  document.title=(S.running?fmt(S.left)+' · ':'')+'Petit Nuage Pomodoro';
+}
+const cloudSvg=(c)=>`<svg class="stamp" viewBox="-50 -42 100 70"><path d="M-44 14 a20 20 0 0 1 2-34 a28 28 0 0 1 48-18 a24 24 0 0 1 38 22 a18 18 0 0 1-2 30z" fill="${c?'#fff':'none'}" stroke="${c?'var(--blue)':'var(--line)'}" stroke-width="4" ${c?'':'stroke-dasharray="6 6"'}/>${c?'<ellipse cx="-12" cy="-2" rx="3.5" ry="4.5" fill="#27407a"/><ellipse cx="14" cy="-2" rx="3.5" ry="4.5" fill="#27407a"/><ellipse cx="-22" cy="7" rx="6" ry="3.6" fill="var(--pink)"/><ellipse cx="24" cy="7" rx="6" ry="3.6" fill="var(--pink)"/>':''}</svg>`;
+function stamps(){
+  const n=S.done,shown=Math.max(4,n+(n%4?4-n%4:0));
+  $('stamps').innerHTML=Array.from({length:shown},(_,i)=>cloudSvg(i<n)).join('');
+  $('snote').textContent=n===0?'Termine une séance de travail pour gagner ton premier petit nuage.':n+(n>1?' séances terminées':' séance terminée')+' aujourd’hui. Toutes les 4, une grande sieste !';
+}
+function setMode(m,keep){
+  S.mode=m;S.running=false;S.left=total();
+  document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  if(!keep)$('cheer').textContent=m==='focus'?'Petit Nuage monte et allume les étoiles pendant que tu travailles.':'Petit Nuage fait la sieste. Bois un peu d’eau, étire-toi.';
+  paint();
+}
+let ac;
+function chime(){
+  if(!$('sound').checked)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    [1047,880,1175,1319,1568].forEach((fq,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.16;
+      o.type='triangle';o.frequency.value=fq;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.15,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.8);
+      o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.9)});
+  }catch(e){}
+}
+function finish(){
+  S.running=false;chime();
+  if(S.mode==='focus'){
+    S.done++;store.set('day',{d:today,n:S.done});stamps();
+    setMode(S.done%4===0?'long':'short',true);
+    $('cheer').textContent=CHEERS[(S.done-1)%CHEERS.length];
+  }else{
+    setMode('focus',true);$('cheer').textContent='C’est reparti ! 다시 시작 · もう一回';
+  }
+  if($('auto').checked)toggle();
+}
+function toggle(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  if(S.running){S.running=false;S.left=Math.max(0,Math.round((S.end-Date.now())/1000))}
+  else{S.running=true;S.end=Date.now()+S.left*1000}
+  paint();
+}
+setInterval(()=>{if(!S.running)return;const l=Math.max(0,Math.round((S.end-Date.now())/1000));if(l!==S.left){S.left=l;paint()}if(l<=0)finish()},250);
+
+$('go').onclick=toggle;
+$('reset').onclick=()=>setMode(S.mode);
+$('skip').onclick=()=>{S.left=0;S.running=false;finish()};
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+document.querySelectorAll('.step button').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.k,max=k==='focus'?90:45;
+  S.mins[k]=Math.max(1,Math.min(max,S.mins[k]+ +b.dataset.d));$('v-'+k).textContent=S.mins[k];store.set('mins',S.mins);
+  if(k===S.mode&&!S.running)setMode(S.mode,true);
+});
+const t=$('task');t.value=store.get('task','');t.oninput=()=>store.set('task',t.value);
+['focus','short','long'].forEach(k=>$('v-'+k).textContent=S.mins[k]);
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}});
+stamps();paint();
+}
+</script>
+</body>
+</html>
