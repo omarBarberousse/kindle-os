@@ -377,23 +377,74 @@ def section(kind, title, items, y, empty, rowh=58):
     return y + px(30)
 
 
-y = section("prio", "PRIORITÉS DE LA SEMAINE", norm(data.get("priorities", []))[:3], y, "Aucune priorité cette semaine")
-y = section("todo", "À FAIRE AUJOURD'HUI", norm(data.get("todos", []))[:8], y, "Rien de prévu", rowh=54)
-
-# ---------- lecture ----------
+# ---------- lecture (préparée avant les listes pour réserver sa place) ----------
 # Avancement par défaut ; une clé "page" / "pages" dans data.json le remplace.
 LECTURE_DEFAUT = {"Profit First": {"page": 124, "pages": 219}}
 rd = dict(data.get("reading") or {})
 if rd.get("title") and not rd.get("pages"):
     rd.update(LECTURE_DEFAUT.get(rd["title"], {}))
+pct = None
 if rd.get("title"):
-    pct = None
     if rd.get("pages"):
         pct = round(100 * min(int(rd.get("page", 0)), int(rd["pages"])) / int(rd["pages"]))
     elif rd.get("progress") is not None:
         pct = int(rd["progress"])
     SITE["lecture"] = {"title": rd["title"], "page": rd.get("page"), "pages": rd.get("pages"), "pct": pct}
-    rh = px(80) if pct is not None else px(60)
+rh = (px(80) if pct is not None else px(60)) if rd.get("title") else 0
+
+# ---------- listes : hauteur de ligne adaptée à la place disponible ----------
+prios = norm(data.get("priorities", []))[:5]
+todos = norm(data.get("todos", []))[:8]
+BAS = TAB_Y - px(30)  # sous cette ligne : « Mis à jour … » puis la barre d'onglets
+
+
+RH_COMPACT = px(46)  # lecture sur une seule ligne quand la place manque
+
+
+def besoin(rp, rt, h_lecture):
+    return 2 * px(70) + max(1, len(prios)) * px(rp) + max(1, len(todos)) * px(rt) + h_lecture
+
+
+# On réduit d'abord les lignes, puis la lecture (compacte), et on ne la retire qu'en dernier.
+rows = None
+for h_lecture in ((rh, RH_COMPACT, 0) if rh else (0,)):
+    for rp, rt in ((58, 54), (54, 50), (50, 46), (46, 44), (44, 42), (42, 40), (40, 38)):
+        if y + besoin(rp, rt, h_lecture) <= BAS:
+            rows = (rp, rt, h_lecture)
+            break
+    if rows:
+        break
+if rows is None:  # trop de lignes : on garde les plus basses, sans lecture
+    rows = (40, 38, 0)
+    while todos and y + besoin(40, 38, 0) > BAS:
+        todos.pop()
+    print("tâches tronquées à", len(todos))
+rp, rt, h_lecture = rows
+
+y = section("prio", "PRIORITÉS DE LA SEMAINE", prios, y, "Aucune priorité cette semaine", rowh=rp)
+y = section("todo", "À FAIRE AUJOURD'HUI", todos, y, "Rien de prévu", rowh=rt)
+
+if h_lecture == RH_COMPACT:
+    rh = RH_COMPACT
+    d.rectangle([P, y, W - P, y + rh], outline=INK, width=4)
+    ly = y + rh / 2
+    text((P + px(14), ly), "LECTURE", sans(13), anchor="lm")
+    tx = P + px(116)
+    titre = rd["title"]
+    while len(titre) > 1 and d.textlength(titre, font=serif(18, True)) > px(190):
+        titre = titre[:-2].rstrip() + "…"
+    text((tx, ly), titre, serif(18, True), anchor="lm")
+    if pct is not None:
+        droite = f"{pct} %" + (f"  ·  p. {rd.get('page', 0)} / {rd['pages']}" if rd.get("pages") else "")
+        text((W - P - px(14), ly), droite, sans(13, True), anchor="rm")
+        bx0 = tx + px(200)
+        bx1 = W - P - px(28) - int(d.textlength(droite, font=sans(13, True)))
+        if bx1 - bx0 > px(30):
+            by = ly - px(5)
+            d.rectangle([bx0, by, bx1, by + px(10)], outline=INK, width=2)
+            if pct > 0:
+                d.rectangle([bx0 + 2, by + 2, bx0 + 2 + int((bx1 - bx0 - 4) * pct / 100), by + px(10) - 2], fill=INK)
+elif h_lecture:
     d.rectangle([P, y, W - P, y + rh], outline=INK, width=4)
     ly = y + px(26) if pct is not None else y + rh / 2
     text((P + px(14), ly), "LECTURE", sans(13), anchor="lm")
