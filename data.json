@@ -2,7 +2,7 @@
   "priorities": [
     {
       "t": "Facturation client",
-      "done": false
+      "done": true
     },
     {
       "t": "Heure chauffeurs",
@@ -47,5 +47,5 @@
     }
   ],
   "v": 1,
-  "maj": 1796064231
+  "maj": 1796064245
 }
