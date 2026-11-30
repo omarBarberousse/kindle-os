@@ -137,7 +137,11 @@ if curl -fsSL -m 60 -o "$DIR/new.png" "$RAW/dashboard.png?t=$T" 2>/dev/null && [
       echo "etat rattrape $k $i $dn" >> "$LOG"
     done < "$DIR/recent.txt"
   fi
-  curl -fsSL -m 60 -o "$DIR/new.bib" "$RAW/rows/biblio.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.bib")" -gt 3000 ] && mv "$DIR/new.bib" "$DIR/biblio.png"
+  if curl -fsSL -m 60 -o "$DIR/new.bib" "$RAW/rows/biblio.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.bib")" -gt 3000 ]; then
+    # bibliothèque redessinée par GitHub : les barres gardées en local ne collent plus
+    cmp -s "$DIR/new.bib" "$DIR/biblio.png" || rm -f "$DIR"/bar_*.png
+    mv "$DIR/new.bib" "$DIR/biblio.png"
+  fi
   curl -fsSL -m 30 -o "$DIR/new.bl" "$RAW/rows/biblio.txt?t=$T" 2>/dev/null && mv "$DIR/new.bl" "$DIR/biblio_layout.txt"
   curl -fsSL -m 60 -o "$DIR/new.vei" "$RAW/rows/veille.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.vei")" -gt 3000 ] && mv "$DIR/new.vei" "$DIR/veille.png"
   curl -fsSL -m 60 -o "$DIR/new.obj" "$RAW/rows/objectifs.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.obj")" -gt 3000 ] && mv "$DIR/new.obj" "$DIR/objectifs.png"

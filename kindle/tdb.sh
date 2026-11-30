@@ -89,7 +89,21 @@ BL=$DIR/biblio_layout.txt
 SCREEN=home
 echo home > "$DIR/ecran"
 
-show_home() {  # $1 = "doux" pour un rafraîchissement sans éclair
+# Rafraîchit l'écran composé hors écran (-b). Sans éclair la plupart du temps ;
+# un éclair tous les FLASH_TOUS changements d'écran nettoie les traces de l'encre.
+FLASH_TOUS=6
+NB_DOUX=0
+rafraichir() {  # $1 = "flash" pour forcer l'éclair
+  NB_DOUX=$((NB_DOUX + 1))
+  if [ "$1" = flash ] || [ $NB_DOUX -ge $FLASH_TOUS ]; then
+    NB_DOUX=0
+    "$FBINK" -q -f -s
+  else
+    "$FBINK" -q -s
+  fi
+}
+
+show_home() {  # $1 = "flash" pour forcer l'éclair (réveil)
   # tout se compose hors écran (-b), puis un seul rafraîchissement :
   # on ne voit jamais l'image de GitHub sans les cases cochées à l'instant
   "$FBINK" -q -b -g file="$IMG"
@@ -107,34 +121,42 @@ show_home() {  # $1 = "doux" pour un rafraîchissement sans éclair
     done < "$DIR/recent.txt"
     mv "$DIR/recent.new" "$DIR/recent.txt"
   fi
-  if [ "$1" = doux ]; then "$FBINK" -q -s; else "$FBINK" -q -f -s; fi
+  rafraichir "$1"
   SCREEN=home
   echo home > "$DIR/ecran"
 }
 
 show_obj() {
   [ -f "$OBJ" ] || { echo "objectifs absents" >> "$LOG"; return 1; }
-  "$FBINK" -q -f -g file="$OBJ"
+  "$FBINK" -q -b -g file="$OBJ"
+  rafraichir
   SCREEN=obj
   echo obj > "$DIR/ecran"
 }
 
 show_veille() {
   [ -f "$VEI" ] || { echo "veille absente" >> "$LOG"; return 1; }
-  "$FBINK" -q -f -g file="$VEI"
+  "$FBINK" -q -b -g file="$VEI"
+  rafraichir
   SCREEN=veille
   echo veille > "$DIR/ecran"
 }
 
 show_lib() {
   [ -f "$BIB" ] || return 1
-  "$FBINK" -q -f -g file="$BIB"
   P=$(sqlite3 /var/local/cc.db "select p_percentFinished from Entries where p_location like '%Babylone%' limit 1" 2>/dev/null)
   ST=$(awk -v p="${P:-0}" 'BEGIN{ if (p+0 < 0) p = 0; s = int(p/5 + 0.5); if (s > 20) s = 20; print s }')
   echo "lib pct=$P step=$ST" >> "$LOG"
   BX=$(awk '$1=="bar"{print $2}' "$BL" 2>/dev/null); BY=$(awk '$1=="bar"{print $3}' "$BL" 2>/dev/null)
-  if [ -n "$BX" ] && curl -fsSL -m 20 -o "$DIR/b.png" "$RAW/rows/bar_$ST.png?t=$(date +%s)" 2>/dev/null; then
-    "$FBINK" -q -g file="$DIR/b.png",x=$BX,y=$BY
+  BAR=$DIR/bar_$ST.png
+  # la barre gardée en local est posée avant l'unique rafraîchissement : pas de second dessin
+  "$FBINK" -q -b -g file="$BIB"
+  [ -n "$BX" ] && [ -s "$BAR" ] && "$FBINK" -q -b -g file="$BAR",x=$BX,y=$BY
+  rafraichir
+  # première fois à ce pourcentage : on la télécharge, puis on la pose seule
+  if [ -n "$BX" ] && [ ! -s "$BAR" ] && curl -fsSL -m 20 -o "$BAR.tmp" "$RAW/rows/bar_$ST.png?t=$(date +%s)" 2>/dev/null; then
+    mv "$BAR.tmp" "$BAR"
+    "$FBINK" -q -g file="$BAR",x=$BX,y=$BY
   fi
   SCREEN=lib
   echo lib > "$DIR/ecran"
@@ -155,7 +177,8 @@ open_book() {
   done
 }
 
-if [ "$1" = "reveil" ]; then show_home; else show_home doux; fi
+# au réveil, un éclair efface l'économiseur d'écran ; sinon ouverture sans éclair
+if [ "$1" = "reveil" ]; then show_home flash; else show_home; fi
 
 # lecture d'un événement tactile : met à jour X, Y, TOUCH ; retourne 1 si fin de lecture
 X=0; Y=0
