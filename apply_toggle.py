@@ -23,7 +23,8 @@ for kind, key, field in (("todo", "todos", "todo_states"), ("prio", "priorities"
     raw = str(payload.get(field, "") or "").strip()
     items = as_items(data.get(key, []))
     states = [x.strip() for x in raw.split(",")] if raw else []
-    if states and len(states) == len(items):
+    # le Kindle n'envoie que les lignes affichées : on applique celles-là
+    if states and len(states) <= len(items):
         for it, st in zip(items, states):
             it["done"] = st == "1"
         data[key] = items
