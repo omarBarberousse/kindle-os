@@ -23,15 +23,15 @@
       "done": false
     },
     {
+      "t": "Listing arion",
+      "done": false
+    },
+    {
       "t": "Appeler CM",
       "done": false
     },
     {
       "t": "Maj planing",
-      "done": false
-    },
-    {
-      "t": "Listing arion",
       "done": false
     }
   ],
@@ -47,5 +47,5 @@
     }
   ],
   "v": 1,
-  "maj": 1796033785
+  "maj": 1796033787
 }
