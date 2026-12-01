@@ -344,8 +344,8 @@ ROUTINES_DEFAUT = {
 
 
 def phase_de(dt):
-    h = dt.hour
-    return "matin" if 5 <= h < 12 else "jour" if 12 <= h < 18 else "soir"
+    t = dt.hour * 60 + dt.minute
+    return "matin" if 300 <= t < 510 else "jour" if 510 <= t < 1080 else "soir"
 
 
 def routine(nom):
@@ -365,6 +365,53 @@ def arts_cache():
     return _ARTS
 
 
+
+# ---------- heure et batterie : pièces dessinées ici, assemblées par le Kindle à l'affichage ----------
+CLK_Y = px(26)
+_f = sans(14)
+_m = ImageDraw.Draw(Image.new("L", (10, 10)))
+CLK_WH = int(_m.textlength("00", font=_f)) + 4
+CLK_WM = int(_m.textlength(":00", font=_f)) + 4
+CLK_WB = px(34) + int(_m.textlength("100 %", font=_f)) + 4
+CLK_HT = px(26)
+CLK_GAP = px(14)
+CLK_XB = W - P - CLK_WB
+CLK_XM = CLK_XB - CLK_GAP - CLK_WM
+CLK_XH = CLK_XM - CLK_WH
+CLK_X0 = CLK_XH
+
+
+def make_clock():
+    for hh in range(24):
+        im = Image.new("L", (CLK_WH, CLK_HT), PAPER)
+        ImageDraw.Draw(im).text((0, 0), f"{hh:02d}", font=_f, fill=INK, anchor="la")
+        im.save(f"rows/clk_h_{hh:02d}.png", optimize=True)
+    for mm in range(60):
+        im = Image.new("L", (CLK_WM, CLK_HT), PAPER)
+        ImageDraw.Draw(im).text((0, 0), f":{mm:02d}", font=_f, fill=INK, anchor="la")
+        im.save(f"rows/clk_m_{mm:02d}.png", optimize=True)
+    for n in range(0, 101, 5):
+        for charge in (0, 1):
+            im = Image.new("L", (CLK_WB, CLK_HT), PAPER)
+            b = ImageDraw.Draw(im)
+            bw, bh, cy = px(26), px(14), CLK_HT // 2 - 1
+            b.rectangle([0, cy - bh // 2, bw, cy + bh // 2], outline=INK, width=2)
+            b.rectangle([bw + 1, cy - px(4), bw + px(4), cy + px(4)], fill=INK)
+            fw = int((bw - 6) * n / 100)
+            if fw > 0:
+                b.rectangle([3, cy - bh // 2 + 3, 3 + fw, cy + bh // 2 - 3], fill=INK)
+            if charge:
+                bx, by = bw // 2, cy
+                eclair = [(bx + px(3), by - px(9)), (bx - px(4), by + px(1)), (bx, by + px(1)),
+                          (bx - px(3), by + px(9)), (bx + px(5), by - px(2)), (bx + px(1), by - px(2))]
+                b.polygon(eclair, fill=PAPER, outline=PAPER, width=3)
+                b.polygon(eclair, fill=INK)
+            b.text((px(34), 0), f"{n} %", font=_f, fill=INK, anchor="la")
+            im.save(f"rows/clk_b{'c' if charge else ''}_{n}.png", optimize=True)
+    with open("rows/clock.txt", "w") as fh:
+        fh.write(f"h {CLK_XH} {CLK_Y}\nm {CLK_XM} {CLK_Y}\nb {CLK_XB} {CLK_Y}\n")
+
+
 def make_home(phase):
     """Écran d'accueil de la phase : matin (routine + veille), journée (listes), soir (lecture + routine)."""
     global img, d, LAYOUT
@@ -378,7 +425,7 @@ def make_home(phase):
     y = px(26)
     text((P, y), f"{JOURS[now.weekday()]} {now.day} {MOIS[now.month - 1]}  ·  {PHASES[phase]}", sans(14))
     if 1 <= wk <= 12:
-        text((W - P, y), f"SEMAINE {wk} / 12", sans(14), anchor="ra")
+        text((CLK_X0 - px(26), y), f"SEMAINE {wk} / 12", sans(14), anchor="ra")
     y += px(34)
 
     # ---------- météo ----------
@@ -818,6 +865,7 @@ def make_objectifs():
 make_objectifs()
 
 import shutil
+make_clock()
 for _ph in PHASES:
     make_home(_ph)
 _cur = phase_de(now)

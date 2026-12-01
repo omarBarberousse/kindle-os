@@ -34,9 +34,9 @@ T=$NOW
 # Phase de la journée : matin 5 h-12 h (routine + veille), journée 12 h-18 h (listes),
 # soir 18 h-5 h (lecture + routine). Chaque phase a son image et sa structure.
 phase() {
-  case "$(date +%H)" in
-    0[5-9]|10|11) echo matin;;
-    1[2-7]) echo jour;;
+  case "$(date +%H%M)" in
+    05??|06??|07??|080?|081?|082?) echo matin;;
+    083?|084?|085?|09??|1[0-7]??) echo jour;;
     *) echo soir;;
   esac
 }
@@ -137,6 +137,24 @@ rafraichir() {  # $1 = "flash" pour forcer l'éclair
   fi
 }
 
+
+# Heure et batterie : petites images toutes prêtes (téléchargées par reseau.sh), posées
+# dans l'espace laissé libre en haut à droite. Sans fichier, on n'affiche rien.
+horloge() {
+  CK=$DIR/clk
+  [ -s "$CK/clock.txt" ] || return 0
+  XH=$(awk '$1=="h"{print $2}' "$CK/clock.txt"); YH=$(awk '$1=="h"{print $3}' "$CK/clock.txt")
+  XM=$(awk '$1=="m"{print $2}' "$CK/clock.txt"); XB=$(awk '$1=="b"{print $2}' "$CK/clock.txt")
+  [ -s "$CK/h_$(date +%H).png" ] && "$FBINK" -q -b -g file="$CK/h_$(date +%H).png",x=$XH,y=$YH
+  [ -s "$CK/m_$(date +%M).png" ] && "$FBINK" -q -b -g file="$CK/m_$(date +%M).png",x=$XM,y=$YH
+  B=$(lipc-get-prop com.lab126.powerd battLevel 2>/dev/null)
+  case "$B" in ''|*[!0-9]*) return 0;; esac
+  CH=$(lipc-get-prop com.lab126.powerd isCharging 2>/dev/null)
+  S=$(( (B + 2) / 5 * 5 )); [ $S -gt 100 ] && S=100
+  if [ "$CH" = 1 ]; then BF="$CK/bc_$S.png"; else BF="$CK/b_$S.png"; fi
+  [ -s "$BF" ] && "$FBINK" -q -b -g file="$BF",x=$XB,y=$YH
+}
+
 show_home() {  # $1 = "flash" pour forcer l'éclair (réveil)
   set_phase
   # tout se compose hors écran (-b), puis un seul rafraîchissement :
@@ -156,6 +174,7 @@ show_home() {  # $1 = "flash" pour forcer l'éclair (réveil)
     done < "$DIR/recent.txt"
     mv "$DIR/recent.new" "$DIR/recent.txt"
   fi
+  horloge
   rafraichir "$1"
   SCREEN=home
   echo home > "$DIR/ecran"

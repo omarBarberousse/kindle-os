@@ -2,7 +2,7 @@
 # kindle-os : récupère les écrans régénérés par GitHub quelques dizaines de secondes après la demande.
 DIR=/mnt/us/kindle-os
 RAW=https://raw.githubusercontent.com/omarBarberousse/kindle-os/main
-case "$(date +%H)" in 0[5-9]|10|11) PH=matin;; 1[2-7]) PH=jour;; *) PH=soir;; esac
+case "$(date +%H%M)" in 05??|06??|07??|080?|081?|082?) PH=matin;; 083?|084?|085?|09??|1[0-7]??) PH=jour;; *) PH=soir;; esac
 OLD=$(md5sum "$DIR/dashboard_$PH.png" 2>/dev/null | cut -d' ' -f1)
 i=0
 while [ $i -lt 12 ]; do

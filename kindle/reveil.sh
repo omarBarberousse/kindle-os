@@ -9,9 +9,9 @@ LAYF=/mnt/us/kindle-os/layout.txt
 
 # image et structure de la phase en cours (matin / journée / soir)
 choisir() {
-  case "$(date +%H)" in
-    0[5-9]|10|11) P=matin;;
-    1[2-7]) P=jour;;
+  case "$(date +%H%M)" in
+    05??|06??|07??|080?|081?|082?) P=matin;;
+    083?|084?|085?|09??|1[0-7]??) P=jour;;
     *) P=soir;;
   esac
   if [ -s "$DIR/dashboard_$P.png" ] && [ -s "$DIR/layout_$P.txt" ]; then
@@ -33,6 +33,23 @@ jr() {
 
 usb_actif() { [ "$(lipc-get-prop com.lab126.volumd userstorageIsAvailable 2>/dev/null)" = "0" ]; }
 
+
+# Heure et batterie (voir tdb.sh).
+horloge() {
+  CK=$DIR/clk
+  [ -s "$CK/clock.txt" ] || return 0
+  XH=$(awk '$1=="h"{print $2}' "$CK/clock.txt"); YH=$(awk '$1=="h"{print $3}' "$CK/clock.txt")
+  XM=$(awk '$1=="m"{print $2}' "$CK/clock.txt"); XB=$(awk '$1=="b"{print $2}' "$CK/clock.txt")
+  [ -s "$CK/h_$(date +%H).png" ] && "$FBINK" -q -b -g file="$CK/h_$(date +%H).png",x=$XH,y=$YH
+  [ -s "$CK/m_$(date +%M).png" ] && "$FBINK" -q -b -g file="$CK/m_$(date +%M).png",x=$XM,y=$YH
+  B=$(lipc-get-prop com.lab126.powerd battLevel 2>/dev/null)
+  case "$B" in ''|*[!0-9]*) return 0;; esac
+  CH=$(lipc-get-prop com.lab126.powerd isCharging 2>/dev/null)
+  S=$(( (B + 2) / 5 * 5 )); [ $S -gt 100 ] && S=100
+  if [ "$CH" = 1 ]; then BF="$CK/bc_$S.png"; else BF="$CK/b_$S.png"; fi
+  [ -s "$BF" ] && "$FBINK" -q -b -g file="$BF",x=$XB,y=$YH
+}
+
 veille() {
   usb_actif && { jr "  veille ignoree (usb)"; return; }
   choisir
@@ -41,9 +58,9 @@ veille() {
   # l'écouteur reste libre de voir le réveil
   (
     sleep 1
-    "$FBINK" -q -b -g file="$IMG"; recents; "$FBINK" -q -f -s
+    "$FBINK" -q -b -g file="$IMG"; recents; horloge; "$FBINK" -q -f -s
     sleep 3
-    "$FBINK" -q -b -g file="$IMG"; recents; "$FBINK" -q -s
+    "$FBINK" -q -b -g file="$IMG"; recents; horloge; "$FBINK" -q -s
     jr "  veille: fini"
   ) &
   D=$!
@@ -81,7 +98,7 @@ reveil() {
     if [ -f "$F" ]; then
       sleep 2
       "$FBINK" -q -b -g file="$F"
-      [ "$F" = "$IMG" ] && recents
+      [ "$F" = "$IMG" ] && { recents; horloge; }
       "$FBINK" -q -f -s
       jr "  tableau deja ouvert, redessine ($F)"
       return

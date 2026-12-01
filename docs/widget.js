@@ -48,8 +48,8 @@ if (!data) {
   // Tâches
   const d = ligne.addStack();
   d.layoutVertically();
-  const h = new Date().getHours();
-  const ph = h >= 5 && h < 12 ? "matin" : h >= 12 && h < 18 ? "jour" : "soir";
+  const n = new Date(), tm = n.getHours() * 60 + n.getMinutes();
+  const ph = tm >= 300 && tm < 510 ? "matin" : tm >= 510 && tm < 1080 ? "jour" : "soir";
   const ROUT = {matin: ["Eau et café", "Étirements", "Lire la veille", "Revoir les priorités"], soir: ["Bilan de la journée", "Planning de demain", "Préparer les affaires", "Écrans éteints"]};
   const norm = l => (l || []).map(x => typeof x === "string" ? {t: x, done: false} : x);
   const rt = data.routines || {};

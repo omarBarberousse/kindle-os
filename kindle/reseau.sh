@@ -12,9 +12,9 @@ RATTRAPE=0
 FBINK=/mnt/us/libkh/bin/fbink
 
 phase() {
-  case "$(date +%H)" in
-    0[5-9]|10|11) echo matin;;
-    1[2-7]) echo jour;;
+  case "$(date +%H%M)" in
+    05??|06??|07??|080?|081?|082?) echo matin;;
+    083?|084?|085?|09??|1[0-7]??) echo jour;;
     *) echo soir;;
   esac
 }
@@ -23,6 +23,23 @@ courante() {
   IMG=$DIR/dashboard_$(phase).png
   [ -s "$IMG" ] || IMG=$DIR/dashboard.png
 }
+# Heure et batterie (voir tdb.sh).
+horloge() {
+  CK=$DIR/clk
+  [ -s "$CK/clock.txt" ] || return 0
+  XH=$(awk '$1=="h"{print $2}' "$CK/clock.txt"); YH=$(awk '$1=="h"{print $3}' "$CK/clock.txt")
+  XM=$(awk '$1=="m"{print $2}' "$CK/clock.txt"); XB=$(awk '$1=="b"{print $2}' "$CK/clock.txt")
+  [ -s "$CK/h_$(date +%H).png" ] && "$FBINK" -q -b -g file="$CK/h_$(date +%H).png",x=$XH,y=$YH
+  [ -s "$CK/m_$(date +%M).png" ] && "$FBINK" -q -b -g file="$CK/m_$(date +%M).png",x=$XM,y=$YH
+  B=$(lipc-get-prop com.lab126.powerd battLevel 2>/dev/null)
+  case "$B" in ''|*[!0-9]*) return 0;; esac
+  CH=$(lipc-get-prop com.lab126.powerd isCharging 2>/dev/null)
+  S=$(( (B + 2) / 5 * 5 )); [ $S -gt 100 ] && S=100
+  if [ "$CH" = 1 ]; then BF="$CK/bc_$S.png"; else BF="$CK/b_$S.png"; fi
+  [ -s "$BF" ] && "$FBINK" -q -b -g file="$BF",x=$XB,y=$YH
+}
+
+
 courante
 AVANT=$(md5sum "$IMG" 2>/dev/null | cut -d' ' -f1)
 
@@ -188,13 +205,25 @@ if [ $OKANY = 1 ]; then
 else
   rm -f "$DIR/new.png" "$DIR/new.lay"
 fi
+
+# pièces de l'heure et de la batterie : on ne télécharge que ce qui manque
+mkdir -p "$DIR/clk"
+curl -fsSL -m 20 -o "$DIR/clk/clock.new" "$RAW/rows/clock.txt?t=$T" 2>/dev/null && [ -s "$DIR/clk/clock.new" ] && mv "$DIR/clk/clock.new" "$DIR/clk/clock.txt"
+telecharger() {  # $1 = nom (sans .png)
+  [ -s "$DIR/clk/$1.png" ] || { curl -fsSL -m 15 -o "$DIR/clk/$1.tmp" "$RAW/rows/clk_$1.png" 2>/dev/null && [ -s "$DIR/clk/$1.tmp" ] && mv "$DIR/clk/$1.tmp" "$DIR/clk/$1.png"; }
+}
+H=$(date +%H); telecharger "h_$H"
+M=$(date +%M); telecharger "m_$M"
+for n in 0 5 10 15 20 25 30 35 40 45 50 55 60 65 70 75 80 85 90 95 100; do telecharger "b_$n"; telecharger "bc_$n"; done
+for h in 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23; do telecharger "h_$h"; done
+for m in 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59; do telecharger "m_$m"; done
 echo "telechargement fini" >> "$LOG"
 
 # l'image a changé pendant l'affichage : on la repose, sauf si l'écran est utilisé
 courante
 APRES=$(md5sum "$IMG" 2>/dev/null | cut -d' ' -f1)
 if [ "$AVANT" != "$APRES" ] && [ "$RATTRAPE" != "1" ] && [ -f "$DIR/en_cours" ] && [ ! -f "$DIR/interagi" ] && [ "$(cat "$DIR/ecran" 2>/dev/null)" = home ]; then
-  "$FBINK" -q -g file="$IMG"
+  "$FBINK" -q -b -g file="$IMG"; horloge; "$FBINK" -q -s
   echo "ecran redessine (image neuve)" >> "$LOG"
 fi
 exit 0

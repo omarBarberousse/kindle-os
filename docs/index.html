@@ -191,7 +191,7 @@ const lire = k => { try { return localStorage.getItem(k); } catch (e) { return n
 const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 
 const ROUT = {matin: ["Eau et café", "Étirements", "Lire la veille", "Revoir les priorités"], soir: ["Bilan de la journée", "Planning de demain", "Préparer les affaires", "Écrans éteints"]};
-const phaseAuto = () => { const h = new Date().getHours(); return h >= 5 && h < 12 ? "matin" : h >= 12 && h < 18 ? "jour" : "soir"; };
+const phaseAuto = () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 300 && t < 510 ? "matin" : t >= 510 && t < 1080 ? "jour" : "soir"; };
 let PH = phaseAuto();
 function montrerPhase() {
   for (const e of document.querySelectorAll("[data-ph]")) e.hidden = e.dataset.ph !== PH;
