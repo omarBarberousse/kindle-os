@@ -37,6 +37,10 @@
     {
       "t": "Maj planing",
       "done": false
+    },
+    {
+      "t": "Régler sprinter",
+      "done": false
     }
   ],
   "reading": {
@@ -51,5 +55,5 @@
     }
   ],
   "v": 1,
-  "maj": 1796140958
+  "maj": 1796140974
 }
