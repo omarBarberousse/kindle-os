@@ -59,7 +59,7 @@
     }
   ],
   "v": 1,
-  "maj": 1796166608,
+  "maj": 1796166615,
   "routines": {
     "matin": [
       {
@@ -90,7 +90,7 @@
       },
       {
         "t": "Préparer les affaires",
-        "done": false
+        "done": true
       },
       {
         "t": "Écrans éteints",
