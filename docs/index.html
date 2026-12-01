@@ -124,6 +124,8 @@ nav button{padding:0 2px;white-space:nowrap}
 nav button[aria-current=true]{border-radius:var(--r1);margin:6px 5px;min-height:46px}
 .feuille{border-top:2px solid var(--line);border-radius:18px 18px 0 0}
 .mv{width:38px;font-size:20px}.mv:disabled{opacity:.25}
+.phases{display:flex;gap:8px;margin:14px 0 0}.phases button{flex:1;min-height:40px;border:2px solid var(--line);border-radius:var(--r2);font-family:var(--hand);font-size:17px}.phases button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#mini-veille .art{grid-template-columns:4.6em 1fr}
 </style>
 </head>
 <body>
@@ -139,12 +141,24 @@ nav button[aria-current=true]{border-radius:var(--r1);margin:6px 5px;min-height:
   <section id="v-jour">
     <div class="meteo" id="meteo" hidden></div>
     <div class="bandeau" id="sansjeton" hidden>Lecture seule. <button id="ouvrir-jeton">Ajoute ton jeton GitHub</button> pour cocher et modifier depuis l'iPhone.</div>
-    <div class="sec"><h2>PRIORITÉS DE LA SEMAINE <button data-edit="priorities">Modifier</button></h2><ul id="l-priorities"></ul></div>
-    <div class="sec"><h2>À FAIRE AUJOURD'HUI <button data-edit="todos">Modifier</button></h2><ul id="l-todos"></ul></div>
-    <div class="lecture" id="lecture" hidden>
-      <div class="tt"><b id="lec-titre"></b><span class="pc" id="lec-pc"></span></div>
-      <div class="barre"><i id="lec-barre"></i></div>
-      <div class="pas"><button id="moins" aria-label="Page précédente">−</button><input type="number" id="page" inputmode="numeric" aria-label="Page actuelle"><span id="sur"></span><button id="plus" aria-label="Page suivante">+</button></div>
+    <div class="phases" role="group" aria-label="Moment de la journée">
+      <button data-phb="matin">MATIN</button><button data-phb="jour">JOURNÉE</button><button data-phb="soir">SOIR</button>
+    </div>
+    <div data-ph="matin">
+      <div class="sec"><h2>ROUTINE DU MATIN <button data-edit="rm">Modifier</button></h2><ul id="l-rm"></ul></div>
+      <div class="sec"><h2>VEILLE MMA <span>LA SUEUR</span></h2><div id="mini-veille"></div></div>
+    </div>
+    <div data-ph="jour">
+      <div class="sec"><h2>PRIORITÉS DE LA SEMAINE <button data-edit="priorities">Modifier</button></h2><ul id="l-priorities"></ul></div>
+      <div class="sec"><h2>À FAIRE AUJOURD'HUI <button data-edit="todos">Modifier</button></h2><ul id="l-todos"></ul></div>
+    </div>
+    <div data-ph="soir">
+      <div class="lecture" id="lecture" hidden>
+        <div class="tt"><b id="lec-titre"></b><span class="pc" id="lec-pc"></span></div>
+        <div class="barre"><i id="lec-barre"></i></div>
+        <div class="pas"><button id="moins" aria-label="Page précédente">−</button><input type="number" id="page" inputmode="numeric" aria-label="Page actuelle"><span id="sur"></span><button id="plus" aria-label="Page suivante">+</button></div>
+      </div>
+      <div class="sec"><h2>ROUTINE DU SOIR <button data-edit="rs">Modifier</button></h2><ul id="l-rs"></ul></div>
     </div>
   </section>
 
@@ -176,6 +190,13 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const lire = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 
+const ROUT = {matin: ["Eau et café", "Étirements", "Lire la veille", "Revoir les priorités"], soir: ["Bilan de la journée", "Planning de demain", "Préparer les affaires", "Écrans éteints"]};
+const phaseAuto = () => { const h = new Date().getHours(); return h >= 5 && h < 12 ? "matin" : h >= 12 && h < 18 ? "jour" : "soir"; };
+let PH = phaseAuto();
+function montrerPhase() {
+  for (const e of document.querySelectorAll("[data-ph]")) e.hidden = e.dataset.ph !== PH;
+  for (const b of document.querySelectorAll("[data-phb]")) b.setAttribute("aria-pressed", b.dataset.phb === PH);
+}
 let DATA = null, SITE = {}, SHA = null, edition = {}, minuterie = null, envoi = false;
 const jeton = () => lire("kos_jeton");
 
@@ -198,6 +219,14 @@ async function charger() {
     }
     try { SITE = await (await fetch(RAW + "rows/site.json?t=" + Date.now(), {cache: "no-store"})).json(); } catch (e) { SITE = {}; }
     DATA.todos = items(DATA.todos); DATA.priorities = items(DATA.priorities);
+    const rt = DATA.routines || {};
+    DATA.rm = items(rt.matin || ROUT.matin); DATA.rs = items(rt.soir || ROUT.soir);
+    // nouveau jour : les tâches et routines repartent décochées (le Kindle en fait autant)
+    const auj = new Date().toLocaleDateString("sv-SE");
+    if (jeton() && DATA.jour !== auj) {
+      if (DATA.jour) for (const k of ["todos", "rm", "rs"]) DATA[k].forEach(x => x.done = false);
+      DATA.jour = auj; planifier();
+    }
     rendre(); etat("À jour");
   } catch (e) { etat("Hors ligne"); if (!DATA) $("l-todos").innerHTML = '<li class="vide">Impossible de charger les données.</li>'; }
 }
@@ -215,6 +244,7 @@ async function enregistrer(essai = 0) {
     const j = await r.json();
     const dist = JSON.parse(deb64(j.content));
     dist.todos = DATA.todos; dist.priorities = DATA.priorities;
+    dist.routines = {matin: DATA.rm, soir: DATA.rs}; if (DATA.jour) dist.jour = DATA.jour;
     if (DATA.reading) dist.reading = Object.assign({}, dist.reading, {page: DATA.reading.page, pages: DATA.reading.pages});
     dist.maj = Math.floor(Date.now() / 1000);
     const p = await fetch(API, {method: "PUT", headers: Object.assign({"Content-Type": "application/json"}, h),
@@ -250,7 +280,9 @@ function rendre() {
   }
   liste("priorities", "Aucune priorité cette semaine");
   liste("todos", "Rien de prévu");
-  lecture(); objectifs(); veille();
+  liste("rm", "Rien de prévu");
+  liste("rs", "Rien de prévu");
+  lecture(); objectifs(); veille(); miniVeille(); montrerPhase();
 }
 
 function liste(cle, videTxt) {
@@ -289,6 +321,14 @@ function objectifs() {
     + (c.rituels ? '<p class="rit">' + esc(c.rituels) + '</p>' : "");
 }
 
+function miniVeille() {
+  const v = (SITE.veille || []).slice(0, 3);
+  const h = t => new Date(t).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}).replace(":", "h");
+  $("mini-veille").innerHTML = v.length ? v.map(a => '<article class="art"><time>' + esc(h(a.t)) + '</time>'
+    + (a.lien && /^https:\/\//.test(a.lien) ? '<a href="' + esc(a.lien) + '" target="_blank" rel="noopener">' + esc(a.titre) + '</a>' : '<a>' + esc(a.titre) + '</a>')
+    + '</article>').join("") : '<p class="vide">Aucun article récent.</p>';
+}
+
 function veille() {
   const v = SITE.veille || [];
   const h = t => { const d = new Date(t), auj = new Date().toDateString() === d.toDateString();
@@ -303,6 +343,7 @@ function veille() {
 /* ---------- interactions ---------- */
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.phb) { PH = b.dataset.phb; montrerPhase(); return; }
   if (b.dataset.coche && jeton()) {
     const x = DATA[b.dataset.coche][+b.dataset.i]; x.done = !x.done; liste(b.dataset.coche); planifier();
   } else if (b.dataset.coche) { ouvrir(); }

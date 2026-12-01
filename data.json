@@ -59,5 +59,44 @@
     }
   ],
   "v": 1,
-  "maj": 1796165671
+  "maj": 1796165671,
+  "routines": {
+    "matin": [
+      {
+        "t": "Eau et café",
+        "done": false
+      },
+      {
+        "t": "Étirements",
+        "done": false
+      },
+      {
+        "t": "Lire la veille",
+        "done": false
+      },
+      {
+        "t": "Revoir les priorités",
+        "done": false
+      }
+    ],
+    "soir": [
+      {
+        "t": "Bilan de la journée",
+        "done": false
+      },
+      {
+        "t": "Planning de demain",
+        "done": false
+      },
+      {
+        "t": "Préparer les affaires",
+        "done": false
+      },
+      {
+        "t": "Écrans éteints",
+        "done": false
+      }
+    ]
+  },
+  "jour": "2026-12-01"
 }

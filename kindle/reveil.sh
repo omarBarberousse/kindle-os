@@ -5,6 +5,23 @@ LOG=/mnt/us/kindle-os/reveil.txt
 MEM=/tmp/kos_reveil.log
 FBINK=/mnt/us/libkh/bin/fbink
 IMG=/mnt/us/kindle-os/dashboard.png
+LAYF=/mnt/us/kindle-os/layout.txt
+
+# image et structure de la phase en cours (matin / journée / soir)
+choisir() {
+  case "$(date +%H)" in
+    0[5-9]|10|11) P=matin;;
+    1[2-7]) P=jour;;
+    *) P=soir;;
+  esac
+  if [ -s "$DIR/dashboard_$P.png" ] && [ -s "$DIR/layout_$P.txt" ]; then
+    IMG=$DIR/dashboard_$P.png; LAYF=$DIR/layout_$P.txt
+    echo "$P" > "$DIR/phase_aff"
+  else
+    IMG=$DIR/dashboard.png; LAYF=$DIR/layout.txt
+    : > "$DIR/phase_aff"
+  fi
+}
 echo $$ > /tmp/kos_listener.pid
 
 # journal double : mémoire (toujours) + Kindle (si monté)
@@ -18,6 +35,7 @@ usb_actif() { [ "$(lipc-get-prop com.lab126.volumd userstorageIsAvailable 2>/dev
 
 veille() {
   usb_actif && { jr "  veille ignoree (usb)"; return; }
+  choisir
   [ -f "$IMG" ] || { jr "  veille ignoree (pas d'image)"; return; }
   # dessin détaché : si fbink se bloque pendant l'endormissement,
   # l'écouteur reste libre de voir le réveil
@@ -43,13 +61,14 @@ recents() {
     [ $((N - ts)) -lt 3600 ] || continue
     SF="$DIR/rows_$k${i}_$dn.png"
     [ -s "$SF" ] || continue
-    Y0=$(awk -v k="$k" -v i="$i" '$1==k && $2==i {print $3}' "$DIR/layout.txt" 2>/dev/null)
+    Y0=$(awk -v k="$k" -v i="$i" '$1==k && $2==i {print $3}' "$LAYF" 2>/dev/null)
     [ -n "$Y0" ] && "$FBINK" -q -b -g file="$SF",x=0,y=$((Y0 + 2))
   done < "$DIR/recent.txt"
 }
 
 reveil() {
   usb_actif && { jr "  reveil ignore (usb)"; return; }
+  choisir
   pkill -9 fbink 2>/dev/null
   # le tableau tourne encore : inutile de le relancer, il suffit de le redessiner
   if [ -f "$DIR/en_cours" ] && kill -0 "$(cat "$DIR/en_cours" 2>/dev/null)" 2>/dev/null; then

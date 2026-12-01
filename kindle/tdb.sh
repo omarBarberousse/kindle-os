@@ -31,15 +31,44 @@ fi
 NOW=$(date +%s)
 T=$NOW
 
+# Phase de la journée : matin 5 h-12 h (routine + veille), journée 12 h-18 h (listes),
+# soir 18 h-5 h (lecture + routine). Chaque phase a son image et sa structure.
+phase() {
+  case "$(date +%H)" in
+    0[5-9]|10|11) echo matin;;
+    1[2-7]) echo jour;;
+    *) echo soir;;
+  esac
+}
+set_phase() {
+  PH=$(phase)
+  IMG=$DIR/dashboard_$PH.png
+  LAY=$DIR/layout_$PH.txt
+  # première fois après la mise à jour : pas encore de fichiers par phase
+  if [ -s "$IMG" ] && [ -s "$LAY" ]; then
+    echo "$PH" > "$DIR/phase_aff"
+  else
+    IMG=$DIR/dashboard.png; LAY=$DIR/layout.txt
+    : > "$DIR/phase_aff"
+  fi
+}
+set_phase
+
+# états des cases d'une liste, lus dans la structure de la phase qui la porte
+etats() {  # $1 = type (todo prio rm rs)  $2 = phase qui la porte
+  F=$DIR/layout_$2.txt
+  [ -s "$F" ] || F=$DIR/layout.txt
+  awk -v k="$1" '$1==k{printf "%s%s", s, $5; s=","}' "$F" 2>/dev/null
+}
+
 # envoie un changement à GitHub ; 0 = ok
 send() {  # kind idx done
   [ -f "$TOKEN_FILE" ] || return 1
   TOKEN=$(cat "$TOKEN_FILE")
-  TS=$(awk '$1=="todo"{printf "%s%s", s, $5; s=","}' "$LAY" 2>/dev/null)
-  PS=$(awk '$1=="prio"{printf "%s%s", s, $5; s=","}' "$LAY" 2>/dev/null)
+  TS=$(etats todo jour); PS=$(etats prio jour); RM=$(etats rm matin); RS=$(etats rs soir)
   code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' -X POST \
     -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
-    -d "{\"event_type\":\"toggle\",\"client_payload\":{\"kind\":\"$1\",\"i\":$2,\"done\":$3,\"todo_states\":\"$TS\",\"prio_states\":\"$PS\"}}" \
+    -d "{\"event_type\":\"toggle\",\"client_payload\":{\"kind\":\"$1\",\"i\":$2,\"done\":$3,\"todo_states\":\"$TS\",\"prio_states\":\"$PS\",\"rm_states\":\"$RM\",\"rs_states\":\"$RS\"}}" \
     "https://api.github.com/repos/$REPO/dispatches" 2>/dev/null)
   echo "send $1 $2 $3 -> $code" >> "$LOG"
   [ "$code" = "204" ]
@@ -48,20 +77,25 @@ send() {  # kind idx done
 # Nouveau jour : les tâches du jour repartent décochées ; nouvelle semaine : les priorités aussi.
 # Noté comme des touchers récents : l'écran suit tout de suite, et la tâche réseau
 # renvoie l'état à GitHub dès qu'il diffère (même mécanisme que le rattrapage).
-remise() {  # $1 = todo|prio  $2 = fichier témoin  $3 = jour ou semaine courante
+remise() {  # $1 = types (ex. "todo rm rs")  $2 = fichier témoin  $3 = jour ou semaine courante
   if [ "$(cat "$DIR/$2" 2>/dev/null)" != "$3" ]; then
-    if [ -f "$DIR/$2" ] && [ -s "$LAY" ]; then
-      for i in $(awk -v k="$1" '$1==k && $5==1 {print $2}' "$LAY"); do
-        echo "$NOW $1 $i 0" >> "$DIR/recent.txt"
+    if [ -f "$DIR/$2" ]; then
+      for L in "$DIR"/layout_*.txt "$DIR/layout.txt"; do
+        [ -s "$L" ] || continue
+        for k in $1; do
+          for i in $(awk -v k="$k" '$1==k && $5==1 {print $2}' "$L"); do
+            echo "$NOW $k $i 0" >> "$DIR/recent.txt"
+          done
+          awk -v k="$k" '{ if ($1==k) $5=0; print }' "$L" > "$L.tmp" && mv "$L.tmp" "$L"
+        done
       done
-      awk -v k="$1" '{ if ($1==k) $5=0; print }' "$LAY" > "$LAY.tmp" && mv "$LAY.tmp" "$LAY"
       echo "remise a zero $1" >> "$LOG"
     fi
     echo "$3" > "$DIR/$2"
   fi
 }
-remise todo jour "$(date +%Y-%m-%d)"
-remise prio semaine "$(date +%Y-%V)"
+remise "todo rm rs" jour "$(date +%Y-%m-%d)"
+remise "prio" semaine "$(date +%Y-%V)"
 
 rm -f "$DIR/wifi_enabled" "$DIR/refresh_asked" "$DIR/interagi"
 echo $$ > "$DIR/en_cours"
@@ -104,6 +138,7 @@ rafraichir() {  # $1 = "flash" pour forcer l'éclair
 }
 
 show_home() {  # $1 = "flash" pour forcer l'éclair (réveil)
+  set_phase
   # tout se compose hors écran (-b), puis un seul rafraîchissement :
   # on ne voit jamais l'image de GitHub sans les cases cochées à l'instant
   "$FBINK" -q -b -g file="$IMG"
@@ -224,6 +259,9 @@ while readev; do
     continue
   fi
   [ "$SCREEN" = home ] || continue
+  # la structure à utiliser est celle de l'écran réellement affiché (le réveil peut l'avoir changé)
+  PA=$(cat "$DIR/phase_aff" 2>/dev/null)
+  [ -n "$PA" ] && [ -s "$DIR/layout_$PA.txt" ] && LAY=$DIR/layout_$PA.txt
   LINE=$(awk -v y=$Y '$3<=y && y<$4 {print; exit}' "$LAY")
   [ -n "$LINE" ] || continue
   set -- $LINE

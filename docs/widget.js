@@ -48,10 +48,16 @@ if (!data) {
   // Tâches
   const d = ligne.addStack();
   d.layoutVertically();
-  const titre = d.addText("AUJOURD'HUI");
+  const h = new Date().getHours();
+  const ph = h >= 5 && h < 12 ? "matin" : h >= 12 && h < 18 ? "jour" : "soir";
+  const ROUT = {matin: ["Eau et café", "Étirements", "Lire la veille", "Revoir les priorités"], soir: ["Bilan de la journée", "Planning de demain", "Préparer les affaires", "Écrans éteints"]};
+  const norm = l => (l || []).map(x => typeof x === "string" ? {t: x, done: false} : x);
+  const rt = data.routines || {};
+  const liste = ph === "matin" ? norm(rt.matin || ROUT.matin) : ph === "soir" ? norm(rt.soir || ROUT.soir) : norm(data.todos);
+  const titre = d.addText(ph === "matin" ? "ROUTINE DU MATIN" : ph === "soir" ? "ROUTINE DU SOIR" : "AUJOURD'HUI");
   titre.font = gras(11); titre.textColor = doux;
   d.addSpacer(4);
-  const todos = data.todos || [];
+  const todos = liste;
   if (!todos.length) {
     const v = d.addText("Rien à faire");
     v.font = main(0, 15); v.textColor = doux;

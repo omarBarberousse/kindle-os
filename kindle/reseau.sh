@@ -3,8 +3,6 @@
 # Travail réseau du tableau de bord : Wi-Fi, envois en attente, téléchargements.
 # Lancé à part pour que l'écran réponde sans l'attendre.
 DIR=/mnt/us/kindle-os
-IMG=$DIR/dashboard.png
-LAY=$DIR/layout.txt
 TOKEN_FILE=$DIR/token.txt
 REPO=omarBarberousse/kindle-os
 RAW=https://raw.githubusercontent.com/$REPO/main
@@ -12,17 +10,36 @@ LOG=$DIR/debug.txt
 T=$(date +%s)
 RATTRAPE=0
 FBINK=/mnt/us/libkh/bin/fbink
+
+phase() {
+  case "$(date +%H)" in
+    0[5-9]|10|11) echo matin;;
+    1[2-7]) echo jour;;
+    *) echo soir;;
+  esac
+}
+# image affichée en ce moment (phase courante, ou l'ancien fichier unique avant la mise à jour)
+courante() {
+  IMG=$DIR/dashboard_$(phase).png
+  [ -s "$IMG" ] || IMG=$DIR/dashboard.png
+}
+courante
 AVANT=$(md5sum "$IMG" 2>/dev/null | cut -d' ' -f1)
+
+etats() {  # $1 = type  $2 = phase qui porte la liste
+  F=$DIR/layout_$2.txt
+  [ -s "$F" ] || F=$DIR/layout.txt
+  awk -v k="$1" '$1==k{printf "%s%s", s, $5; s=","}' "$F" 2>/dev/null
+}
 
 # envoie un changement à GitHub ; 0 = ok
 send() {  # kind idx done
   [ -f "$TOKEN_FILE" ] || return 1
   TOKEN=$(cat "$TOKEN_FILE")
-  TS=$(awk '$1=="todo"{printf "%s%s", s, $5; s=","}' "$LAY" 2>/dev/null)
-  PS=$(awk '$1=="prio"{printf "%s%s", s, $5; s=","}' "$LAY" 2>/dev/null)
+  TS=$(etats todo jour); PS=$(etats prio jour); RM=$(etats rm matin); RS=$(etats rs soir)
   code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' -X POST \
     -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
-    -d "{\"event_type\":\"toggle\",\"client_payload\":{\"kind\":\"$1\",\"i\":$2,\"done\":$3,\"todo_states\":\"$TS\",\"prio_states\":\"$PS\"}}" \
+    -d "{\"event_type\":\"toggle\",\"client_payload\":{\"kind\":\"$1\",\"i\":$2,\"done\":$3,\"todo_states\":\"$TS\",\"prio_states\":\"$PS\",\"rm_states\":\"$RM\",\"rs_states\":\"$RS\"}}" \
     "https://api.github.com/repos/$REPO/dispatches" 2>/dev/null)
   echo "send $1 $2 $3 -> $code" >> "$LOG"
   [ "$code" = "204" ]
@@ -110,33 +127,46 @@ if [ $((NOWS - LASTR)) -gt 14400 ]; then
   echo "refresh -> $rc" >> "$LOG"
 fi
 
-# 2) télécharge l'écran et sa structure
-if curl -fsSL -m 60 -o "$DIR/new.png" "$RAW/dashboard.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.png")" -gt 5000 ]; then
-  mv "$DIR/new.png" "$IMG"
-  curl -fsSL -m 30 -o "$DIR/new.lay" "$RAW/layout.txt?t=$T" 2>/dev/null && mv "$DIR/new.lay" "$LAY"
+# 2) télécharge les trois écrans d'accueil (matin, journée, soir) et leur structure
+STAMP=$(curl -fsSL -m 20 "$RAW/rows/maj.txt?t=$T" 2>/dev/null | tr -dc 0-9)
+[ -n "$STAMP" ] || STAMP=0
+OKANY=0
+for P in matin jour soir; do
+  if curl -fsSL -m 60 -o "$DIR/new.png" "$RAW/dashboard_$P.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.png")" -gt 5000 ]; then
+    mv "$DIR/new.png" "$DIR/dashboard_$P.png"
+    LAY=$DIR/layout_$P.txt
+    curl -fsSL -m 30 -o "$DIR/new.lay" "$RAW/layout_$P.txt?t=$T" 2>/dev/null && mv "$DIR/new.lay" "$LAY"
+    OKANY=1
 
-  # L'image venue de GitHub peut ignorer un cochage, si l'exécution qui le portait
-  # a été annulée par une autre. On compare, on rétablit et on renvoie.
-  # Un changement fait ailleurs (iPhone) après notre toucher l'emporte : on ne
-  # rétablit que les cochages plus récents que la dernière modification connue.
-  STAMP=$(curl -fsSL -m 20 "$RAW/rows/maj.txt?t=$T" 2>/dev/null | tr -dc 0-9)
-  [ -n "$STAMP" ] || STAMP=0
-  if [ -f "$DIR/recent.txt" ]; then
-    N=$(date +%s)
-    while read ts k i dn; do
-      [ -n "$ts" ] || continue
-      [ $((N - ts)) -lt 3600 ] || continue
-      [ "$ts" -gt "$STAMP" ] || continue
-      cur=$(awk -v k="$k" -v i="$i" '$1==k && $2==i {print $5}' "$LAY" 2>/dev/null)
-      [ -n "$cur" ] || continue
-      [ "$cur" = "$dn" ] && continue
-      awk -v k="$k" -v i="$i" -v nd="$dn" '{ if ($1==k && $2==i) $5=nd; print }' "$LAY" > "$LAY.t" && mv "$LAY.t" "$LAY"
-      if [ "$dn" = "1" ]; then b=true; else b=false; fi
-      send "$k" "$i" "$b"
-      RATTRAPE=1
-      echo "etat rattrape $k $i $dn" >> "$LOG"
-    done < "$DIR/recent.txt"
+    # L'image venue de GitHub peut ignorer un cochage, si l'exécution qui le portait
+    # a été annulée par une autre. On compare, on rétablit et on renvoie.
+    # Un changement fait ailleurs (iPhone) après notre toucher l'emporte : on ne
+    # rétablit que les cochages plus récents que la dernière modification connue.
+    if [ -f "$DIR/recent.txt" ]; then
+      N=$(date +%s)
+      while read ts k i dn; do
+        [ -n "$ts" ] || continue
+        [ $((N - ts)) -lt 3600 ] || continue
+        [ "$ts" -gt "$STAMP" ] || continue
+        cur=$(awk -v k="$k" -v i="$i" '$1==k && $2==i {print $5}' "$LAY" 2>/dev/null)
+        [ -n "$cur" ] || continue
+        [ "$cur" = "$dn" ] && continue
+        awk -v k="$k" -v i="$i" -v nd="$dn" '{ if ($1==k && $2==i) $5=nd; print }' "$LAY" > "$LAY.t" && mv "$LAY.t" "$LAY"
+        if [ "$dn" = "1" ]; then b=true; else b=false; fi
+        send "$k" "$i" "$b"
+        RATTRAPE=1
+        echo "etat rattrape $k $i $dn" >> "$LOG"
+      done < "$DIR/recent.txt"
+    fi
   fi
+done
+# anciens fichiers uniques (avant la première régénération par phase)
+if [ $OKANY = 0 ] && curl -fsSL -m 60 -o "$DIR/new.png" "$RAW/dashboard.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.png")" -gt 5000 ]; then
+  mv "$DIR/new.png" "$DIR/dashboard.png"
+  curl -fsSL -m 30 -o "$DIR/new.lay" "$RAW/layout.txt?t=$T" 2>/dev/null && mv "$DIR/new.lay" "$DIR/layout.txt"
+  OKANY=1
+fi
+if [ $OKANY = 1 ]; then
   if curl -fsSL -m 60 -o "$DIR/new.bib" "$RAW/rows/biblio.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.bib")" -gt 3000 ]; then
     # bibliothèque redessinée par GitHub : les barres gardées en local ne collent plus
     cmp -s "$DIR/new.bib" "$DIR/biblio.png" || rm -f "$DIR"/bar_*.png
@@ -146,20 +176,24 @@ if curl -fsSL -m 60 -o "$DIR/new.png" "$RAW/dashboard.png?t=$T" 2>/dev/null && [
   curl -fsSL -m 60 -o "$DIR/new.vei" "$RAW/rows/veille.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.vei")" -gt 3000 ] && mv "$DIR/new.vei" "$DIR/veille.png"
   curl -fsSL -m 60 -o "$DIR/new.obj" "$RAW/rows/objectifs.png?t=$T" 2>/dev/null && [ "$(wc -c < "$DIR/new.obj")" -gt 3000 ] && mv "$DIR/new.obj" "$DIR/objectifs.png"
   # garde les images de chaque ligne en local : les cochages ne dépendent plus du réseau
-  while read k i y0 y1 dn; do
-    [ -n "$k" ] || continue
-    for st in 0 1; do
-      curl -fsSL -m 15 -o "$DIR/rows_$k${i}_$st.tmp" "$RAW/rows/$k${i}_$st.png?t=$T" 2>/dev/null && [ -s "$DIR/rows_$k${i}_$st.tmp" ] && mv "$DIR/rows_$k${i}_$st.tmp" "$DIR/rows_$k${i}_$st.png"
-    done
-  done < "$LAY"
+  for P in matin jour soir; do
+    [ -s "$DIR/layout_$P.txt" ] || continue
+    while read k i y0 y1 dn; do
+      [ -n "$k" ] || continue
+      for st in 0 1; do
+        curl -fsSL -m 15 -o "$DIR/rows_$k${i}_$st.tmp" "$RAW/rows/$k${i}_$st.png?t=$T" 2>/dev/null && [ -s "$DIR/rows_$k${i}_$st.tmp" ] && mv "$DIR/rows_$k${i}_$st.tmp" "$DIR/rows_$k${i}_$st.png"
+      done
+    done < "$DIR/layout_$P.txt"
+  done
 else
   rm -f "$DIR/new.png" "$DIR/new.lay"
 fi
 echo "telechargement fini" >> "$LOG"
 
 # l'image a changé pendant l'affichage : on la repose, sauf si l'écran est utilisé
+courante
 APRES=$(md5sum "$IMG" 2>/dev/null | cut -d' ' -f1)
-if [ "$AVANT" != "$APRES" ] && [ "$RATTRAPE" != "1" ] && [ -f "$DIR/en_cours" ] && [ ! -f "$DIR/interagi" ]; then
+if [ "$AVANT" != "$APRES" ] && [ "$RATTRAPE" != "1" ] && [ -f "$DIR/en_cours" ] && [ ! -f "$DIR/interagi" ] && [ "$(cat "$DIR/ecran" 2>/dev/null)" = home ]; then
   "$FBINK" -q -g file="$IMG"
   echo "ecran redessine (image neuve)" >> "$LOG"
 fi

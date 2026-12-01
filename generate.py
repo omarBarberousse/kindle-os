@@ -276,84 +276,6 @@ def norm(items):
     return out
 
 
-# ---------- en-tête ----------
-wk = (now.date() - CYCLE_START).days // 7 + 1
-y = px(26)
-text((P, y), f"{JOURS[now.weekday()]} {now.day} {MOIS[now.month - 1]}", sans(14))
-if 1 <= wk <= 12:
-    text((W - P, y), f"SEMAINE {wk} / 12", sans(14), anchor="ra")
-y += px(34)
-
-# ---------- météo ----------
-box_h = px(118)
-d.rectangle([P, y, W - P, y + box_h], outline=INK, width=4)
-if wx:
-    colw = (W - 2 * P) / 4.0
-    first_w = colw * 1.5
-    rest_w = (W - 2 * P - first_w) / 3.0
-    cur = wx["current"]
-    k, lab = kind_of(cur["weather_code"])
-    icon(k, P + px(44), y + box_h / 2 + px(4), px(52))
-    text((P + px(92), y + px(14)), f"{round(cur['temperature_2m'])}°", serif(36, True))
-    text((P + px(92), y + px(70)), "Toulouse", sans(13, True), fill=GREY)
-    releve = wx.get("_t")
-    vieux_releve = False
-    if releve:
-        try:
-            vieux_releve = (now - heure_releve(releve)).total_seconds() > 5400
-        except Exception:
-            vieux_releve = False
-    if vieux_releve:
-        lab = "relevé de %s" % heure_releve(releve).strftime("%Hh%M")
-    text((P + px(92), y + px(88)), lab, sans(13, True), fill=GREY)
-    # trois cases : demi-journée en cours, suivante, puis demain en entier
-    cases = []
-    djs = demi_journees(now)
-    for nom, jour, debut, fin_dj in djs[:2]:
-        agg = tranche(wx, debut, fin_dj)
-        if jour == now.date():
-            lab = "CE MATIN" if nom == "MATIN" else "CET APRÈS-MIDI"
-        elif jour == now.date() + timedelta(days=1):
-            lab = "DEMAIN MATIN" if nom == "MATIN" else "DEMAIN A.-M."
-        else:
-            lab = JOURS_C[jour.weekday()].upper() + (" MATIN" if nom == "MATIN" else " A.-M.")
-        cases.append((lab, agg))
-    # demain : même méthode horaire que les deux autres cases
-    demain = now.date() + timedelta(days=1)
-    agg_d = tranche(wx, datetime.combine(demain, dtime(6), tzinfo=TZ),
-                    datetime.combine(demain, dtime(22), tzinfo=TZ))
-    if agg_d is None:
-        dl = wx["daily"]
-        jd = next((i for i, t in enumerate(dl["time"]) if datetime.fromisoformat(t).date() == demain), None)
-        if jd is not None:
-            pl_d = dl["precipitation_probability_max"][jd] or 0
-            cd = dl["weather_code"][jd]
-            if kind_of(cd)[0] == "rain" and pl_d < 30:
-                cd = 3
-            agg_d = {"tmax": dl["temperature_2m_max"][jd], "tmin": dl["temperature_2m_min"][jd],
-                     "pluie": pl_d, "code": cd}
-    if agg_d:
-        cases.append(("DEMAIN", agg_d))
-    while len(cases) < 3:
-        cases.append(("", None))
-    SITE["meteo"] = {"temp": round(cur["temperature_2m"]), "ciel": kind_of(cur["weather_code"])[1],
-                     "cases": [{"lab": l, "tmax": round(a["tmax"]), "tmin": round(a["tmin"]),
-                                "pluie": a["pluie"], "ciel": kind_of(a["code"])[0]} for l, a in cases[:3] if a]}
-    for i, (lab, agg) in enumerate(cases[:3]):
-        x0 = P + first_w + i * rest_w
-        d.line([(x0, y), (x0, y + box_h)], fill=INK, width=2)
-        cx = x0 + rest_w / 2
-        text((cx, y + px(10)), lab, sans(11, True), fill=GREY, anchor="ma")
-        if agg:
-            icon(kind_of(agg["code"])[0], cx, y + px(56), px(32))
-            text((cx, y + px(80)), f"{round(agg['tmax'])}° / {round(agg['tmin'])}°", sans(15), anchor="ma")
-            text((cx, y + px(99)), f"pluie {agg['pluie']} %", sans(11, True), fill=GREY, anchor="ma")
-        else:
-            text((cx, y + box_h / 2), "—", sans(15), fill=GREY, anchor="mm")
-else:
-    text((W // 2, y + box_h / 2), "Météo indisponible", sans(15, True), fill=GREY, anchor="mm")
-y += box_h + px(30)
-
 
 def section(kind, title, items, y, empty, rowh=58):
     hline(y, w=4)
@@ -377,7 +299,9 @@ def section(kind, title, items, y, empty, rowh=58):
     return y + px(30)
 
 
-# ---------- lecture (préparée avant les listes pour réserver sa place) ----------
+
+
+# ---------- lecture ----------
 # Avancement par défaut ; une clé "page" / "pages" dans data.json le remplace.
 LECTURE_DEFAUT = {"Profit First": {"page": 124, "pages": 219}}
 rd = dict(data.get("reading") or {})
@@ -392,59 +316,9 @@ if rd.get("title"):
     SITE["lecture"] = {"title": rd["title"], "page": rd.get("page"), "pages": rd.get("pages"), "pct": pct}
 rh = (px(80) if pct is not None else px(60)) if rd.get("title") else 0
 
-# ---------- listes : hauteur de ligne adaptée à la place disponible ----------
-prios = norm(data.get("priorities", []))[:5]
-todos = norm(data.get("todos", []))[:8]
-BAS = TAB_Y - px(30)  # sous cette ligne : « Mis à jour … » puis la barre d'onglets
 
-
-RH_COMPACT = px(46)  # lecture sur une seule ligne quand la place manque
-
-
-def besoin(rp, rt, h_lecture):
-    return 2 * px(70) + max(1, len(prios)) * px(rp) + max(1, len(todos)) * px(rt) + h_lecture
-
-
-# On réduit d'abord les lignes, puis la lecture (compacte), et on ne la retire qu'en dernier.
-rows = None
-for h_lecture in ((rh, RH_COMPACT, 0) if rh else (0,)):
-    for rp, rt in ((58, 54), (54, 50), (50, 46), (46, 44), (44, 42), (42, 40), (40, 38)):
-        if y + besoin(rp, rt, h_lecture) <= BAS:
-            rows = (rp, rt, h_lecture)
-            break
-    if rows:
-        break
-if rows is None:  # trop de lignes : on garde les plus basses, sans lecture
-    rows = (40, 38, 0)
-    while todos and y + besoin(40, 38, 0) > BAS:
-        todos.pop()
-    print("tâches tronquées à", len(todos))
-rp, rt, h_lecture = rows
-
-y = section("prio", "PRIORITÉS DE LA SEMAINE", prios, y, "Aucune priorité cette semaine", rowh=rp)
-y = section("todo", "À FAIRE AUJOURD'HUI", todos, y, "Rien de prévu", rowh=rt)
-
-if h_lecture == RH_COMPACT:
-    rh = RH_COMPACT
-    d.rectangle([P, y, W - P, y + rh], outline=INK, width=4)
-    ly = y + rh / 2
-    text((P + px(14), ly), "LECTURE", sans(13), anchor="lm")
-    tx = P + px(116)
-    titre = rd["title"]
-    while len(titre) > 1 and d.textlength(titre, font=serif(18, True)) > px(190):
-        titre = titre[:-2].rstrip() + "…"
-    text((tx, ly), titre, serif(18, True), anchor="lm")
-    if pct is not None:
-        droite = f"{pct} %" + (f"  ·  p. {rd.get('page', 0)} / {rd['pages']}" if rd.get("pages") else "")
-        text((W - P - px(14), ly), droite, sans(13, True), anchor="rm")
-        bx0 = tx + px(200)
-        bx1 = W - P - px(28) - int(d.textlength(droite, font=sans(13, True)))
-        if bx1 - bx0 > px(30):
-            by = ly - px(5)
-            d.rectangle([bx0, by, bx1, by + px(10)], outline=INK, width=2)
-            if pct > 0:
-                d.rectangle([bx0 + 2, by + 2, bx0 + 2 + int((bx1 - bx0 - 4) * pct / 100), by + px(10) - 2], fill=INK)
-elif h_lecture:
+def draw_lecture(y, rh):
+    """Carte « lecture » dont le haut est à y, de hauteur rh."""
     d.rectangle([P, y, W - P, y + rh], outline=INK, width=4)
     ly = y + px(26) if pct is not None else y + rh / 2
     text((P + px(14), ly), "LECTURE", sans(13), anchor="lm")
@@ -460,13 +334,199 @@ elif h_lecture:
             text((W - P - px(14), by + px(6)), f"p. {rd.get('page', 0)} / {rd['pages']}",
                  sans(11, True), fill=GREY, anchor="rm")
 
-text((W // 2, TAB_Y - px(12)), f"Mis à jour {JOURS_C[now.weekday()].lower()} {now.day}/{now.month:02d} à {now:%H:%M}", sans(12, True), fill=GREY, anchor="ms")
-tabbar(d, 0)
-img.save("dashboard.png", optimize=True)
-with open("layout.txt", "w") as fh:
-    for k, i, y0, y1, dn in LAYOUT:
-        fh.write(f"{k} {i} {y0} {y1} {dn}\n")
-# ---------- écran bibliothèque ----------
+
+# ---------- phases de la journée ----------
+PHASES = {"matin": "MATIN", "jour": "JOURNÉE", "soir": "SOIR"}
+ROUTINES_DEFAUT = {
+    "matin": ["Eau et café", "Étirements", "Lire la veille", "Revoir les priorités"],
+    "soir": ["Bilan de la journée", "Planning de demain", "Préparer les affaires", "Écrans éteints"],
+}
+
+
+def phase_de(dt):
+    h = dt.hour
+    return "matin" if 5 <= h < 12 else "jour" if 12 <= h < 18 else "soir"
+
+
+def routine(nom):
+    brut = (data.get("routines") or {}).get(nom)
+    if brut is None:
+        brut = ROUTINES_DEFAUT[nom]
+    return norm(brut)[:6]
+
+
+_ARTS = None
+
+
+def arts_cache():
+    global _ARTS
+    if _ARTS is None:
+        _ARTS = articles_mma()
+    return _ARTS
+
+
+def make_home(phase):
+    """Écran d'accueil de la phase : matin (routine + veille), journée (listes), soir (lecture + routine)."""
+    global img, d, LAYOUT
+    img = Image.new("L", (W, H), PAPER)
+    d = ImageDraw.Draw(img)
+    LAYOUT = []
+    global wk
+
+    # ---------- en-tête ----------
+    wk = (now.date() - CYCLE_START).days // 7 + 1
+    y = px(26)
+    text((P, y), f"{JOURS[now.weekday()]} {now.day} {MOIS[now.month - 1]}  ·  {PHASES[phase]}", sans(14))
+    if 1 <= wk <= 12:
+        text((W - P, y), f"SEMAINE {wk} / 12", sans(14), anchor="ra")
+    y += px(34)
+
+    # ---------- météo ----------
+    box_h = px(118)
+    d.rectangle([P, y, W - P, y + box_h], outline=INK, width=4)
+    if wx:
+        colw = (W - 2 * P) / 4.0
+        first_w = colw * 1.5
+        rest_w = (W - 2 * P - first_w) / 3.0
+        cur = wx["current"]
+        k, lab = kind_of(cur["weather_code"])
+        icon(k, P + px(44), y + box_h / 2 + px(4), px(52))
+        text((P + px(92), y + px(14)), f"{round(cur['temperature_2m'])}°", serif(36, True))
+        text((P + px(92), y + px(70)), "Toulouse", sans(13, True), fill=GREY)
+        releve = wx.get("_t")
+        vieux_releve = False
+        if releve:
+            try:
+                vieux_releve = (now - heure_releve(releve)).total_seconds() > 5400
+            except Exception:
+                vieux_releve = False
+        if vieux_releve:
+            lab = "relevé de %s" % heure_releve(releve).strftime("%Hh%M")
+        text((P + px(92), y + px(88)), lab, sans(13, True), fill=GREY)
+        # trois cases : demi-journée en cours, suivante, puis demain en entier
+        cases = []
+        djs = demi_journees(now)
+        for nom, jour, debut, fin_dj in djs[:2]:
+            agg = tranche(wx, debut, fin_dj)
+            if jour == now.date():
+                lab = "CE MATIN" if nom == "MATIN" else "CET APRÈS-MIDI"
+            elif jour == now.date() + timedelta(days=1):
+                lab = "DEMAIN MATIN" if nom == "MATIN" else "DEMAIN A.-M."
+            else:
+                lab = JOURS_C[jour.weekday()].upper() + (" MATIN" if nom == "MATIN" else " A.-M.")
+            cases.append((lab, agg))
+        # demain : même méthode horaire que les deux autres cases
+        demain = now.date() + timedelta(days=1)
+        agg_d = tranche(wx, datetime.combine(demain, dtime(6), tzinfo=TZ),
+                        datetime.combine(demain, dtime(22), tzinfo=TZ))
+        if agg_d is None:
+            dl = wx["daily"]
+            jd = next((i for i, t in enumerate(dl["time"]) if datetime.fromisoformat(t).date() == demain), None)
+            if jd is not None:
+                pl_d = dl["precipitation_probability_max"][jd] or 0
+                cd = dl["weather_code"][jd]
+                if kind_of(cd)[0] == "rain" and pl_d < 30:
+                    cd = 3
+                agg_d = {"tmax": dl["temperature_2m_max"][jd], "tmin": dl["temperature_2m_min"][jd],
+                         "pluie": pl_d, "code": cd}
+        if agg_d:
+            cases.append(("DEMAIN", agg_d))
+        while len(cases) < 3:
+            cases.append(("", None))
+        SITE["meteo"] = {"temp": round(cur["temperature_2m"]), "ciel": kind_of(cur["weather_code"])[1],
+                         "cases": [{"lab": l, "tmax": round(a["tmax"]), "tmin": round(a["tmin"]),
+                                    "pluie": a["pluie"], "ciel": kind_of(a["code"])[0]} for l, a in cases[:3] if a]}
+        for i, (lab, agg) in enumerate(cases[:3]):
+            x0 = P + first_w + i * rest_w
+            d.line([(x0, y), (x0, y + box_h)], fill=INK, width=2)
+            cx = x0 + rest_w / 2
+            text((cx, y + px(10)), lab, sans(11, True), fill=GREY, anchor="ma")
+            if agg:
+                icon(kind_of(agg["code"])[0], cx, y + px(56), px(32))
+                text((cx, y + px(80)), f"{round(agg['tmax'])}° / {round(agg['tmin'])}°", sans(15), anchor="ma")
+                text((cx, y + px(99)), f"pluie {agg['pluie']} %", sans(11, True), fill=GREY, anchor="ma")
+            else:
+                text((cx, y + box_h / 2), "—", sans(15), fill=GREY, anchor="mm")
+    else:
+        text((W // 2, y + box_h / 2), "Météo indisponible", sans(15, True), fill=GREY, anchor="mm")
+    y += box_h + px(30)
+
+    BAS = TAB_Y - px(30)  # sous cette ligne : « Mis à jour … » puis la barre d'onglets
+
+    if phase == "jour":
+        prios = norm(data.get("priorities", []))[:5]
+        todos = norm(data.get("todos", []))[:8]
+
+        def besoin(rp, rt):
+            return 2 * px(70) + max(1, len(prios)) * px(rp) + max(1, len(todos)) * px(rt)
+
+        rows = None
+        for rp, rt in ((58, 54), (54, 50), (50, 46), (46, 44), (44, 42), (42, 40), (40, 38), (37, 35), (35, 33), (33, 31)):
+            if y + besoin(rp, rt) <= BAS:
+                rows = (rp, rt)
+                break
+        if rows is None:
+            rows = (33, 31)
+            while todos and y + besoin(33, 31) > BAS:
+                todos.pop()
+            print("tâches tronquées à", len(todos))
+        rp, rt = rows
+        y = section("prio", "PRIORITÉS DE LA SEMAINE", prios, y, "Aucune priorité cette semaine", rowh=rp)
+        y = section("todo", "À FAIRE AUJOURD'HUI", todos, y, "Rien de prévu", rowh=rt)
+
+    elif phase == "matin":
+        items = routine("matin")
+        arts = arts_cache()
+        recents = [a for a in arts if (now - heure_releve(a["t"])).total_seconds() < 86400] or arts[:6]
+        recents = [a for a in recents if a.get("titre")][:3]
+        row = 58
+        for r in (58, 54, 50, 46, 42):
+            row = r
+            reserve = px(70) + len(recents) * px(54) + px(60) if recents else 0
+            if y + px(70) + max(1, len(items)) * px(r) + reserve <= BAS:
+                break
+        y = section("rm", "ROUTINE DU MATIN", items, y, "Rien de prévu", rowh=row)
+        if recents:
+            hline(y, w=4)
+            y += px(10)
+            text((P, y), "VEILLE MMA", sans(13), fill=GREY)
+            text((W - P, y), "LA SUEUR", sans(13), fill=GREY, anchor="ra")
+            y += px(30)
+            hline(y, w=2)
+            y += px(8)
+            for a in recents:
+                lignes = couper(d, a["titre"], serif(18), W - 2 * P - px(70), 2)
+                bloc = len(lignes) * px(26) + px(12)
+                if y + bloc > BAS:
+                    break
+                t = heure_releve(a["t"])
+                text((P, y + px(4)), f"{t:%Hh%M}", sans(12, True), fill=GREY)
+                for n, lg in enumerate(lignes):
+                    text((P + px(70), y + n * px(26)), lg, serif(18))
+                y += bloc
+                hline(y - px(4), w=1, fill=GREY)
+
+    else:  # soir
+        items = routine("soir")
+        if rd.get("title"):
+            y += 0
+            draw_lecture(y, rh)
+            y += rh + px(30)
+        row = 58
+        for r in (58, 54, 50, 46, 42):
+            row = r
+            if y + px(70) + max(1, len(items)) * px(r) <= BAS:
+                break
+        y = section("rs", "ROUTINE DU SOIR", items, y, "Rien de prévu", rowh=row)
+
+    text((W // 2, TAB_Y - px(12)), f"Mis à jour {JOURS_C[now.weekday()].lower()} {now.day}/{now.month:02d} à {now:%H:%M}", sans(12, True), fill=GREY, anchor="ms")
+    tabbar(d, 0)
+    img.save(f"dashboard_{phase}.png", optimize=True)
+    with open(f"layout_{phase}.txt", "w") as fh:
+        for k, i, y0, y1, dn in LAYOUT:
+            fh.write(f"{k} {i} {y0} {y1} {dn}\n")
+
+
 def make_biblio():
     lib = (data.get("library") or [{"title": "L'homme le plus riche de Babylone", "author": "G. S. Clason"}])[0]
     im = Image.new("L", (W, H), PAPER)
@@ -521,7 +581,6 @@ def make_biblio():
 
 make_biblio()
 
-print("OK", img.size, "contenu jusqu'à", y)
 
 
 # ---------- veille MMA (flux de La Sueur) ----------
@@ -613,7 +672,7 @@ def couper(dr, s, font, maxw, maxlignes=2):
 
 
 def make_veille():
-    arts = articles_mma()
+    arts = arts_cache()
     im = Image.new("L", (W, H), PAPER)
     dr = ImageDraw.Draw(im)
     dr.text((P, px(26)), "VEILLE MMA", font=sans(14), fill=INK, anchor="la")
@@ -757,6 +816,14 @@ def make_objectifs():
 
 
 make_objectifs()
+
+import shutil
+for _ph in PHASES:
+    make_home(_ph)
+_cur = phase_de(now)
+shutil.copyfile(f"dashboard_{_cur}.png", "dashboard.png")
+shutil.copyfile(f"layout_{_cur}.txt", "layout.txt")
+SITE["phase"] = _cur
 
 SITE["maj"] = now.isoformat()
 SITE["semaine"] = wk
