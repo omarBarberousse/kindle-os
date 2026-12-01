@@ -59,7 +59,7 @@
     }
   ],
   "v": 1,
-  "maj": 1796165671,
+  "maj": 1796166363,
   "routines": {
     "matin": [
       {
@@ -94,9 +94,9 @@
       },
       {
         "t": "Écrans éteints",
-        "done": false
+        "done": true
       }
     ]
   },
-  "jour": "2026-12-01"
+  "jour": "2026-12-02"
 }
