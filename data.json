@@ -59,7 +59,7 @@
     }
   ],
   "v": 1,
-  "maj": 1796166508,
+  "maj": 1796166519,
   "routines": {
     "matin": [
       {
@@ -94,7 +94,7 @@
       },
       {
         "t": "Écrans éteints",
-        "done": true
+        "done": false
       }
     ]
   },
