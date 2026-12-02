@@ -59,7 +59,7 @@
     }
   ],
   "v": 1,
-  "maj": 1796245190,
+  "maj": 1796245198,
   "routines": {
     "matin": [
       {
@@ -85,7 +85,7 @@
         "done": false
       },
       {
-        "t": "Planning de demain",
+        "t": "Taches demain",
         "done": false
       },
       {
