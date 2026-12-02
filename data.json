@@ -59,7 +59,7 @@
     }
   ],
   "v": 1,
-  "maj": 1796245227,
+  "maj": 1796246732,
   "routines": {
     "matin": [
       {
@@ -93,7 +93,7 @@
         "done": true
       },
       {
-        "t": "Comléments",
+        "t": "Compléments",
         "done": false
       }
     ]
