@@ -59,7 +59,7 @@
     }
   ],
   "v": 1,
-  "maj": 1796245181,
+  "maj": 1796245190,
   "routines": {
     "matin": [
       {
@@ -89,7 +89,7 @@
         "done": false
       },
       {
-        "t": "Préparer les affaires",
+        "t": "Préparer repas",
         "done": true
       },
       {
