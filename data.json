@@ -24,7 +24,7 @@
     },
     {
       "t": "Régler sprinter",
-      "done": false
+      "done": true
     },
     {
       "t": "Préparer Roissy",
@@ -59,7 +59,7 @@
     }
   ],
   "v": 1,
-  "maj": 1796196660,
+  "maj": 1796239732,
   "routines": {
     "matin": [
       {
