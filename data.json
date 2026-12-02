@@ -36,7 +36,7 @@
     },
     {
       "t": "Répondre à FedEx et à la Meuf",
-      "done": false
+      "done": true
     },
     {
       "t": "Appeler CM",
@@ -59,7 +59,7 @@
     }
   ],
   "v": 1,
-  "maj": 1796239732,
+  "maj": 1796239735,
   "routines": {
     "matin": [
       {
