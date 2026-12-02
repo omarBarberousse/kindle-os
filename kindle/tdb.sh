@@ -91,10 +91,12 @@ remise() {  # $1 = types (ex. "todo rm rs")  $2 = fichier témoin  $3 = jour ou 
       done
       echo "remise a zero $1" >> "$LOG"
     fi
+    # nouveau jour : GitHub retire les tâches cochées hier ; on lui demande l'écran neuf
+    [ "$2" = jour ] && [ -f "$DIR/$2" ] && rm -f "$DIR/last_refresh"
     echo "$3" > "$DIR/$2"
   fi
 }
-remise "todo rm rs" jour "$(date +%Y-%m-%d)"
+remise "rm rs" jour "$(date +%Y-%m-%d)"
 remise "prio" semaine "$(date +%Y-%V)"
 
 rm -f "$DIR/wifi_enabled" "$DIR/refresh_asked" "$DIR/interagi"

@@ -221,10 +221,10 @@ async function charger() {
     DATA.todos = items(DATA.todos); DATA.priorities = items(DATA.priorities);
     const rt = DATA.routines || {};
     DATA.rm = items(rt.matin || ROUT.matin); DATA.rs = items(rt.soir || ROUT.soir);
-    // nouveau jour : les tâches et routines repartent décochées (le Kindle en fait autant)
+    // nouveau jour : les tâches cochées disparaissent, les routines repartent décochées (GitHub en fait autant)
     const auj = new Date().toLocaleDateString("sv-SE");
     if (jeton() && DATA.jour !== auj) {
-      if (DATA.jour) for (const k of ["todos", "rm", "rs"]) DATA[k].forEach(x => x.done = false);
+      if (DATA.jour) { DATA.todos = DATA.todos.filter(x => !x.done); for (const k of ["rm", "rs"]) DATA[k].forEach(x => x.done = false); }
       DATA.jour = auj; planifier();
     }
     rendre(); etat("À jour");
