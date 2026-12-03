@@ -19,24 +19,8 @@
   ],
   "todos": [
     {
-      "t": "Payer peage",
-      "done": true
-    },
-    {
-      "t": "Régler sprinter",
-      "done": true
-    },
-    {
-      "t": "Préparer Roissy",
-      "done": true
-    },
-    {
       "t": "Listing arion",
       "done": false
-    },
-    {
-      "t": "Répondre à FedEx et à la Meuf",
-      "done": true
     },
     {
       "t": "Appeler CM",
@@ -59,7 +43,7 @@
     }
   ],
   "v": 1,
-  "maj": 1796246736,
+  "maj": 1796287834,
   "routines": {
     "matin": [
       {
@@ -90,13 +74,13 @@
       },
       {
         "t": "Préparer repas",
-        "done": true
+        "done": false
       },
       {
         "t": "Compléments",
-        "done": true
+        "done": false
       }
     ]
   },
-  "jour": "2026-12-02"
+  "jour": "2026-12-03"
 }
